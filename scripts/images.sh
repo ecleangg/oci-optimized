@@ -2,6 +2,7 @@
 # Prints the images to build as a JSON array of names, for a job matrix.
 #   images.sh changed <base-sha>   images whose directory changed since <base-sha>; every image when
 #                                  shared build inputs changed (scripts/, the image workflows)
+#   images.sh unreleased           images whose <name>/v<version>-r<revision> tag does not exist yet
 #   images.sh all                  every image
 #   images.sh <name>[,<name>...]   the named images
 # An image is a directory images/<name>/ holding a Dockerfile and an image.yml.
@@ -14,6 +15,12 @@ add_all() { local d; for d in images/*/; do d="${d%/}"; d="${d#images/}"; is_ima
 
 case "${1:-all}" in
   all) add_all ;;
+  unreleased)
+    add_all
+    for n in "${!seen[@]}"; do
+      git rev-parse -q --verify "refs/tags/$n/v$(scripts/meta.sh "$n" tag)" > /dev/null && unset "seen[$n]"
+    done
+    ;;
   changed)
     base="${2:?base sha}"
     if ! git cat-file -e "$base^{commit}" 2> /dev/null; then

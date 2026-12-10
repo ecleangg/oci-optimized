@@ -1,6 +1,8 @@
 name: Publish
 
-# Publishes the images a push to main changed, every image weekly, or the images named in a manual run.
+# Publishes the images a push to main changed, the images named in a manual run, and, every few hours,
+# the images whose release does not exist yet: a merge made with the workflow token (the weekly rebuild's
+# pull request) starts no push workflow, so this catches it up.
 # Version tags come only from an image's release (a merge that moves its version or revision, see
 # image-publish.yml); the weekly and manual runs and merges that move neither get sha-<short> and `main`.
 # A base or package security fix reaches the version tags by bumping the image's revision.
@@ -15,7 +17,7 @@ on:
       - .github/workflows/publish.yml
       - .github/workflows/image-publish.yml
   schedule:
-    - cron: "23 2 * * 2" # Weekly, Tuesday 02:23 UTC, after Monday's Renovate run
+    - cron: "17 */3 * * *" # Catch-up: releases whose merge started no workflow (see rebuild.yml)
   workflow_dispatch:
     inputs:
       images:
@@ -48,7 +50,7 @@ jobs:
           case "$EVENT" in
             push) images="$(scripts/images.sh changed "$BEFORE")" ;;
             workflow_dispatch) images="$(scripts/images.sh "$WANTED")" ;;
-            *) images="$(scripts/images.sh all)" ;;
+            *) images="$(scripts/images.sh unreleased)" ;;
           esac
           echo "images=$images" >> "$GITHUB_OUTPUT"
           echo "Images: $images"

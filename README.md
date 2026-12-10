@@ -104,12 +104,22 @@ one of the three (`gate: report` to only report). Before production use, an imag
 
 ## Publishing
 
-`publish.yml` publishes the images a merge to `main` changed, every image weekly, or the ones named in a
-manual run. A merge that changes `images/<name>` and moves `version` or `revision` in its `image.yml`
-is that image's release: GitHub release and tag `<name>/v<version>-r<revision>` (one per image in the
-merge, notes from the pull request), then the version tags. A merge that moves neither, the weekly
-rebuild and a manual run publish `sha-<short>` and `main` only, so a base or package security fix
-reaches the version tags by bumping `revision`. Pull requests publish nothing. `image-publish.yml` calls the org's shared
+`publish.yml` publishes the images a merge to `main` changed, the images named in a manual run, and
+(every three hours) any image whose release does not exist yet: a merge made with the workflow token
+starts no workflow, and this catches it up. A merge that changes `images/<name>` and moves `version` or
+`revision` in its `image.yml` is that image's release: the tag `<name>/v<version>-r<revision>` and a
+draft GitHub release (one per image in the merge, notes from the pull request) are made first, the image
+is published with the version tags, and only then is the release published (a failed publish leaves the
+draft and the tag for a rerun). A merge that moves neither, and a manual run, publish `sha-<short>` and
+`main` only. Pull requests publish nothing.
+
+`rebuild.yml` runs weekly: for each image whose base images changed since its release, or whose released
+image has HIGH or CRITICAL findings with a fixed version, it opens one pull request
+`fix(<name>): rebuild for base/security updates` bumping `revision`, lists the findings, dispatches CI on the
+branch (a pull request opened with the workflow token starts none) and merges it when that run is green.
+That merge is the release. It uses the workflow token only.
+
+`image-publish.yml` calls the org's shared
 `ecleangg/.github` image-publish workflow, which builds once and
 pushes the image by digest, untagged, with SLSA v1 provenance and an SBOM; scans and smoke-tests that
 digest; only if both pass adds its tags to it (a registry-side
