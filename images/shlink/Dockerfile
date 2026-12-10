@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/tmp/composer \
  && find vendor \( -type d \( -iname tests -o -iname test -o -iname docs \) -o -type f \( -iname '*.md' -o -iname 'phpunit*' -o -name composer.json \) \) -prune -exec rm -rf {} +
 
 # RoadRunner, built for the target architecture (what `rr get` in upstream's image downloads).
-FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS rr
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS rr
 ARG TARGETARCH
 # renovate: datasource=github-releases depName=roadrunner-server/roadrunner
 ARG RR_VERSION=3.3.2
@@ -27,7 +27,7 @@ RUN tar xzf /rr.tgz --strip-components=1 -C / "roadrunner-${RR_VERSION}-linux-${
 
 # The root filesystem. busybox stays: the entrypoint is a shell script and the health check uses
 # wget. CA certificates are for the GeoLite2 download.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS root
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS root
 RUN apk add --root /root.fs --initdb --no-scripts --no-cache --repositories-file /etc/apk/repositories --keys-dir /etc/apk/keys \
       alpine-baselayout-data busybox ca-certificates-bundle php85 php85-bcmath php85-calendar \
       php85-ctype php85-curl php85-iconv php85-intl php85-mbstring php85-openssl php85-pdo \
