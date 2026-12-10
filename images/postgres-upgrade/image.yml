@@ -1,0 +1,12 @@
+description: One-shot PostgreSQL 18 to 19 pg_upgrade --link toolbox: the postgres image plus the 18 server and extensions
+source: https://github.com/postgres/postgres
+licence: PostgreSQL
+# renovate: datasource=docker depName=postgres versioning=loose extractVersion=^(?<version>\d+\.\d+)-trixie$
+version: "19.0"
+revision: 1
+# A migration tool carrying two server versions: the official image is no like-for-like size
+# comparison, so the gate only reports. test/smoke.sh runs the real 18 to 19 upgrade.
+gate: report
+compare: postgres:{version}-trixie
+build-args:
+  OLD_MAJOR: "18"
