@@ -12,6 +12,7 @@ images/<name>/
   .trivyignore    optional; every entry needs a reason in a comment
   patches/        optional; small patches on top of upstream, each with a header saying why
   test/smoke.sh   optional; extra smoke test (gets IMAGE_REF), run before the generic one
+  README.md       required when the image patches upstream or changes its behaviour: what differs and why
 scripts/          images.sh (which images to build), meta.sh (image.yml → build settings), smoke.sh
 ```
 
