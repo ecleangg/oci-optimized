@@ -96,7 +96,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           github-token: ""
       - name: Scan image
-        uses: ecleangg/.github/.github/actions/trivy-image@f98ca2c64e78f11632b1845c2501daf710dc307b # main
+        uses: ecleangg/.github/.github/actions/trivy-image@37ece5693f054034db136a3ddde8b866af064113 # main
         with:
           tarball: ${{ runner.temp }}/image.tar
           ignore-file: images/${{ inputs.name }}/.trivyignore

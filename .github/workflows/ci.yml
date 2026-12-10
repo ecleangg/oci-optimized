@@ -71,13 +71,14 @@ jobs:
       contents: read
       packages: read
       id-token: write # Asked for by the shared workflow (forgejo-npm, unused here).
-    uses: ecleangg/.github/.github/workflows/docker-build.yml@f98ca2c64e78f11632b1845c2501daf710dc307b # main
+    uses: ecleangg/.github/.github/workflows/docker-build.yml@37ece5693f054034db136a3ddde8b866af064113 # main
     with:
       runs-on: ubuntu-24.04
       name: ${{ matrix.image.name }}
       context: images/${{ matrix.image.name }}
       file: images/${{ matrix.image.name }}/Dockerfile
       build-args: ${{ matrix.image.build-args }}
+      ignore-file: images/${{ matrix.image.name }}/.trivyignore # per image, so one image's exceptions never cover another
       filters: |
         image: *
       heavy-slots: false
