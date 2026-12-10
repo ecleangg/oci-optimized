@@ -1,0 +1,10 @@
+description: Postgres connection pooler, load balancer and sharder, built from source on distroless
+source: https://github.com/pgdogdev/pgdog
+licence: AGPL-3.0-only
+# renovate: datasource=github-releases depName=pgdogdev/pgdog extractVersion=^v(?<version>.+)$
+version: 0.1.67
+revision: 1
+compare: ghcr.io/pgdogdev/pgdog:v{version}
+platforms: [linux/amd64]
+# No smoke settings: test/smoke.sh replaces the generic test (pgdog needs a Postgres behind it), so
+# the size/startup/memory gate does not run in CI; the PR body has the manual numbers.
