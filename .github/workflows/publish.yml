@@ -1,0 +1,69 @@
+name: Publish
+
+# Publishes the images a push to main changed, every image weekly (base image and package security
+# fixes reach the published tags; production pins digests, so a rebuilt tag reaches it through a
+# Renovate digest update), or the images named in a manual run.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - images/**
+      - shared/**
+      - scripts/**
+      - .github/workflows/publish.yml
+      - .github/workflows/image-publish.yml
+  schedule:
+    - cron: "23 2 * * 2" # Weekly, Tuesday 02:23 UTC, after Monday's Renovate run
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "Comma-separated image names, or all"
+        type: string
+        default: all
+
+permissions: {}
+
+jobs:
+  changes:
+    name: Images to publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: list
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          WANTED: ${{ inputs.images }}
+        run: |
+          case "$EVENT" in
+            push) images="$(scripts/images.sh changed "$BEFORE")" ;;
+            workflow_dispatch) images="$(scripts/images.sh "$WANTED")" ;;
+            *) images="$(scripts/images.sh all)" ;;
+          esac
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "Images: $images"
+
+  publish:
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        name: ${{ fromJSON(needs.changes.outputs.images) }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: $/.github/workflows/image-publish.yml
+    with:
+      name: ${{ matrix.name }}

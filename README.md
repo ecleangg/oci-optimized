@@ -1,5 +1,95 @@
 # oci-optimized
 
-Size-, startup- and security-optimized OCI images for the software eclean runs, built from upstream sources.
+Size-, startup- and security-optimized OCI images for the software eclean runs, built from upstream
+sources and published to `ghcr.io/ecleangg/<name>`.
 
-Each image lives in `images/<name>/` with its Dockerfile, patches and tests, and is published to `ghcr.io/ecleangg/<name>` as `<upstream-version>-r<n>`. Images run as non-root, use minimal bases (scratch, distroless or Alpine) and must pass a measurement gate against upstream before release.
+## Layout
+
+```
+images/<name>/
+  Dockerfile      the build; every base pinned by digest
+  image.yml       version, metadata, smoke test and gate settings (below)
+  .trivyignore    optional; every entry needs a reason in a comment
+  patches/        optional; small patches on top of upstream, each with a header saying why
+  test/smoke.sh   optional; replaces the generic smoke test (gets IMAGE_REF)
+scripts/          images.sh (which images to build), meta.sh (image.yml → build settings), smoke.sh
+```
+
+## image.yml
+
+```yaml
+description: One line
+source: https://github.com/dani-garcia/vaultwarden   # upstream source (also an image label)
+licence: AGPL-3.0-only                               # upstream licence, SPDX
+# renovate: datasource=github-releases depName=dani-garcia/vaultwarden
+version: 1.35.4        # upstream version; Renovate bumps it; the Dockerfile gets it as ARG VERSION
+revision: 1            # recipe revision: raise it when the Dockerfile changes without a version bump
+compare: vaultwarden/server:{version}-alpine   # upstream image the gate compares with; omit if none
+compare-port: 80       # optional; when upstream listens elsewhere
+gate: enforce          # enforce (default) or report
+build-args: {}         # extra build arguments (no secrets)
+platforms: [linux/amd64]
+smoke:
+  port: 8080           # container port probed over HTTP; omit for a non-HTTP image
+  path: /alive         # must answer 2xx/3xx
+  timeout: 90          # seconds to become ready
+  env: {}              # environment for the smoke run (and the compare run)
+  args: []             # arguments after the image
+  settle: 10           # without a port: seconds the container must keep running
+  oneshot: false       # true: the container must exit 0
+```
+
+Published tags: `<version>-r<revision>`, `<version>` and `latest`. Production pins the digest.
+
+## Rules for every image
+
+- **Base:** static Go/Rust → `scratch` or `gcr.io/distroless/static-debian13`; glibc or `dlopen` →
+  `gcr.io/distroless/cc-debian13`; Python → `gcr.io/distroless/python3-debian13` with a venv;
+  Bun → `bun build --compile --target=bun-linux-x64-musl` on Alpine with libstdc++, or
+  `oven/bun:distroless` when native addons will not embed; Node fallback → `node:<lts>-alpine`.
+  Never musl for postgres, imgproxy, paperless or gotenberg.
+- **Runtime user:** non-root numeric uid/gid; no setuid binaries; no package manager, shell or curl
+  in the final stage unless the app needs them (say why in the Dockerfile).
+- **Debuggability:** keep symbol tables (`strip --strip-debug`, Rust `strip = "debuginfo"`) and
+  frame pointers (`-C force-frame-pointers=yes`, `-fno-omit-frame-pointer`) for the eBPF profiler.
+- **Secrets:** apps that cannot read `*_FILE` variables start through
+  [`env-exec`](images/env-exec): `COPY --from=ghcr.io/ecleangg/env-exec:<tag>@<digest> /env-exec /env-exec`
+  and `ENTRYPOINT ["/env-exec", "<app>"]`. It reads `ENV_EXEC_FILE` (default `/run/secrets/app.env`).
+- **Health:** checked from outside (HAProxy, the deploy role); no `HEALTHCHECK` needed.
+- **Lean build files:** builder stages on `--platform=$BUILDPLATFORM` cross-compiling where the
+  toolchain can; `RUN --mount=type=cache` for package and compiler caches; no package index or
+  docs left in any stage that is copied from; one `COPY` per final artifact. Scripts avoid forks in
+  loops (one `yq -o=shell` read per file, `$EPOCHREALTIME` for timing). Microarchitecture levels
+  (`GOAMD64=v3`, `-march=x86-64-v3`) only for compute-heavy images, and only when the smoke test
+  proves the runner executes them.
+- **Reproducible:** `SOURCE_DATE_EPOCH` is passed in and layer timestamps are rewritten.
+- **Bun builds** keep a working Node fallback stage (`--target node`) selectable in production.
+
+## Gate
+
+CI builds every changed image with the shared `ecleangg/.github` `docker-build.yml` (Trivy:
+HIGH/CRITICAL fail), then `scripts/smoke.sh` starts it, waits for it to answer, and measures size,
+seconds to ready and idle memory against the `compare` image. The image has to be better on at least
+one of the three (`gate: report` to only report). Before production use, an image also soaks 48 h in
+`stg` (infra plan §5).
+
+## Publishing
+
+`publish.yml` publishes the images a merge to `main` changed, every image weekly (bases and packages
+get their security fixes), or the ones named in a manual run. `image-publish.yml` builds, scans, runs
+the smoke test, pushes with SLSA v1 provenance and an SBOM, and signs keylessly:
+
+```sh
+cosign verify ghcr.io/ecleangg/<name>@<digest> \
+  --certificate-identity-regexp '^https://github\.com/ecleangg/oci-optimized/\.github/workflows/image-publish\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+A new package on ghcr.io starts private: make it public in the package settings once (except
+`bugsink`, which stays private; see its image.yml).
+
+## Licence
+
+The Dockerfiles, scripts and patches are AGPL-3.0. Each image contains upstream software under its
+own licence (`org.opencontainers.image.licenses`); its source is linked from the image's
+`io.eclean.upstream.source` label.

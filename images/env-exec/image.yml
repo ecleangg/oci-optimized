@@ -1,0 +1,9 @@
+description: Loads a secrets file into the environment and execs the app; for scratch and distroless images
+source: https://github.com/ecleangg/oci-optimized/tree/main/images/env-exec
+licence: AGPL-3.0-only
+version: 1.0.0
+revision: 1
+gate: report # Our own tool: nothing upstream to compare with.
+smoke:
+  oneshot: true
+  args: ["--version"]

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>ecleangg/.github"
+  ],
+  "customManagers": [
+    {
+      "description": "Upstream versions in images/<name>/image.yml, under a `# renovate:` comment",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^images/[^/]+/image\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?( extractVersion=(?<extractVersion>\\S+))?\\s*\\nversion: \"?(?<currentValue>[^\"\\s]+)\"?"
+      ]
+    },
+    {
+      "description": "Pinned tool versions in Dockerfiles, under a `# renovate:` comment before the ARG",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?( extractVersion=(?<extractVersion>\\S+))?\\s*\\nARG [A-Z0-9_]+=\"?(?<currentValue>[^\"\\s]+)\"?"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One PR per image (upstream version, base digests and pinned tools together), so each passes its own build, scan and gate",
+      "matchFileNames": [
+        "images/**"
+      ],
+      "groupName": "{{parentDir}} image"
+    }
+  ]
+}
