@@ -28,7 +28,7 @@ compare: vaultwarden/server:{version}-alpine   # upstream image the gate compare
 compare-port: 80       # optional; when upstream listens elsewhere
 gate: enforce          # enforce (default) or report
 build-args: {}         # extra build arguments (no secrets)
-platforms: [linux/amd64]
+platforms: [linux/amd64]  # optional; the only platform built, anything else fails
 smoke:
   port: 8080           # container port probed over HTTP; omit for a non-HTTP image
   path: /alive         # must answer 2xx/3xx
