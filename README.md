@@ -11,7 +11,7 @@ images/<name>/
   image.yml       version, metadata, smoke test and gate settings (below)
   .trivyignore    optional; every entry needs a reason in a comment
   patches/        optional; small patches on top of upstream, each with a header saying why
-  test/smoke.sh   optional; replaces the generic smoke test (gets IMAGE_REF)
+  test/smoke.sh   optional; extra smoke test (gets IMAGE_REF), run before the generic one
 scripts/          images.sh (which images to build), meta.sh (image.yml → build settings), smoke.sh
 ```
 
@@ -28,7 +28,7 @@ compare: vaultwarden/server:{version}-alpine   # upstream image the gate compare
 compare-port: 80       # optional; when upstream listens elsewhere
 gate: enforce          # enforce (default) or report
 build-args: {}         # extra build arguments (no secrets)
-platforms: [linux/amd64]
+platforms: [linux/amd64]  # optional; the only platform built, anything else fails
 smoke:
   port: 8080           # container port probed over HTTP; omit for a non-HTTP image
   path: /alive         # must answer 2xx/3xx
@@ -55,6 +55,10 @@ Published tags: `<version>-r<revision>`, `<version>` and `latest`. Production pi
 - **Secrets:** apps that cannot read `*_FILE` variables start through
   [`env-exec`](images/env-exec): `COPY --from=ghcr.io/ecleangg/env-exec:<tag>@<digest> /env-exec /env-exec`
   and `ENTRYPOINT ["/env-exec", "<app>"]`. It reads `ENV_EXEC_FILE` (default `/run/secrets/app.env`).
+- **Repacks** (an upstream image's files on a leaner base): the upstream stage is a literal
+  `FROM <image>:<tag>@<digest> AS upstream` (Renovate updates tag and digest together), and
+  image.yml tracks the same image with `# renovate: datasource=docker depName=<image>`; both land in
+  the image's one Renovate PR, and `meta.sh` fails when they disagree. No `${VERSION}` in `FROM`.
 - **Health:** checked from outside (HAProxy, the deploy role); no `HEALTHCHECK` needed.
 - **Lean build files:** builder stages on `--platform=$BUILDPLATFORM` cross-compiling where the
   toolchain can; `RUN --mount=type=cache` for package and compiler caches; no package index or

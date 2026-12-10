@@ -11,11 +11,21 @@ file="images/$name/image.yml"
 [[ -f $file ]] || { echo "missing $file" >&2; exit 1; }
 
 # One yq call: every key becomes img_<path> (nested keys joined with _, list items _0, _1, ...).
-eval "$(yq -o=shell '{"img": .}' "$file")"
+vars=$(yq -o=shell '{"img": .}' "$file") # an assignment, so a parse error stops the script
+eval "$vars"
 
 version="${img_version:-}" revision="${img_revision:-}"
 [[ -n $version ]] || { echo "$file: version is required" >&2; exit 1; }
 [[ $revision =~ ^[1-9][0-9]*$ ]] || { echo "$file: revision must be a positive integer" >&2; exit 1; }
+
+# A repack's upstream stage (`FROM <image>:<tag>@<digest> AS upstream`) is bumped by Renovate's
+# Dockerfile manager and image.yml's version by its custom manager, in one grouped PR. They must agree.
+while read -r _ from _ stage; do
+  [[ ${stage,,} == upstream ]] || continue
+  tag="${from%@*}"; tag="${tag##*:}"
+  [[ $tag == ?(v)"$version"?(-*) ]] ||
+    { echo "$file: version $version but the upstream stage is $from" >&2; exit 1; }
+done < <(grep -iE '^FROM [^ ]+ AS upstream$' "images/$name/Dockerfile" || :)
 
 image="${REGISTRY:-ghcr.io/ecleangg}/$name"
 tag="$version-r$revision"
@@ -26,7 +36,11 @@ build_args="VERSION=$version"
 for v in ${!img_build_args_*}; do build_args+=$'\n'"${v#img_build_args_}=${!v}"; done
 
 platforms=""
-for v in ${!img_platforms_*}; do platforms+="${platforms:+,}${!v}"; done
+for v in ${!img_platforms_*}; do
+  # Every host is x86-64; an arm build would only cost CI time.
+  [[ ${!v} == linux/amd64 ]] || { echo "$file: platform ${!v}; only linux/amd64 is built" >&2; exit 1; }
+  platforms+="${platforms:+,}${!v}"
+done
 
 declare -A out=(
   [image]="$image"
