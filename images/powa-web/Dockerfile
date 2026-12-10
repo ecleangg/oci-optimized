@@ -7,8 +7,7 @@ ARG VERSION
 # renovate: datasource=pypi depName=psycopg2
 ARG PSYCOPG2=2.9.13
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore
-RUN --mount=type=cache,target=/etc/apk/cache \
-    apk add build-base libpq-dev
+RUN apk add --no-cache build-base libpq-dev
 # SQLAlchemy 1.x: powa-web does not support 2.x (the upstream image pins it the same way).
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install "powa-web==${VERSION}" "psycopg2==${PSYCOPG2}" "sqlalchemy<2"
