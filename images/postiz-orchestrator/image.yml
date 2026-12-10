@@ -5,10 +5,21 @@ licence: AGPL-3.0-only
 version: 2.26.2        # production runs 2.26.0; 2.26.1 and 2.26.2 are patch releases
 revision: 1
 # Upstream is one container (pm2 + nginx + backend + frontend + orchestrator); there is no like-for-like
-# image, so the gate only reports. Bun is not an option: the Temporal worker runs workflows in `vm`
+# image: the gate compares one service's size and idle memory with the whole combined container. Bun is not an option: the Temporal worker runs workflows in `vm`
 # contexts and loads a native core-bridge.
 compare: ghcr.io/gitroomhq/postiz-app:v{version}
 compare-port: 5000
-gate: report
+gate: enforce
 platforms: [linux/amd64]
-# test/smoke.sh replaces the generic smoke test: the orchestrator needs Postgres, Valkey and Temporal.
+smoke:
+  # The custom test (test/smoke.sh) does the real check with Postgres, Valkey and Temporal. The generic
+  # run that follows (size, idle memory against the combined upstream image) has no helpers, so it only
+  # needs the process to stay up: it retries its connections.
+  settle: 20
+  env:
+    DATABASE_URL: postgresql://postgres:pw@127.0.0.1:5432/postiz
+    REDIS_URL: redis://127.0.0.1:6379
+    TEMPORAL_ADDRESS: 127.0.0.1:7233
+    JWT_SECRET: smoke
+    FRONTEND_URL: http://localhost:5000
+    NEXT_PUBLIC_BACKEND_URL: http://localhost:5000/api

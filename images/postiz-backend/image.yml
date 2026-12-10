@@ -13,4 +13,15 @@ platforms: [linux/amd64]
 #   node_modules/prisma/build/index.js db push --skip-generate --schema schema/schema.prisma
 # Bun was tried and is not shipped: it needs libstdc++ (distroless/cc), whole react/react-dom, the googleapis
 # docs dir and a music-metadata require export patch, and was never clean on the smoke endpoints.
-# test/smoke.sh replaces the generic smoke test: the backend needs Postgres, Valkey and Temporal.
+smoke:
+  # The custom test (test/smoke.sh) does the real check with Postgres, Valkey and Temporal. The generic
+  # run that follows (size, idle memory against the combined upstream image) has no helpers, so it only
+  # needs the process to stay up: it retries its connections.
+  settle: 20
+  env:
+    DATABASE_URL: postgresql://postgres:pw@127.0.0.1:5432/postiz
+    REDIS_URL: redis://127.0.0.1:6379
+    TEMPORAL_ADDRESS: 127.0.0.1:7233
+    JWT_SECRET: smoke
+    FRONTEND_URL: http://localhost:5000
+    NEXT_PUBLIC_BACKEND_URL: http://localhost:5000/api

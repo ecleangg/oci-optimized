@@ -23,11 +23,15 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --config.node-linker=hoisted --config.store-dir=/pnpm/store
 RUN --mount=type=cache,target=/src/apps/frontend/.next/cache \
     cd apps/frontend && NODE_OPTIONS=--max-old-space-size=6144 pnpm run build
-# Standalone server, then the static files and public/ next to it (Next does not copy them).
+# Standalone server, then the static files and public/ next to it (Next does not copy them). The trace
+# pulls in Prisma (the page code imports the client but never opens a database: no Rust query engine, no wasm)
+# and sharp's musl libvips, which a glibc image never loads.
 RUN mkdir /out && cd apps/frontend/.next \
     && cp -a standalone/. /out/ && mkdir -p /out/apps/frontend/.next \
     && cp -a static /out/apps/frontend/.next/static && cp -a ../public /out/apps/frontend/public \
-    && find /out -type f \( -name '*.map' -o -name '*.md' -o -name '*.d.ts' \) -delete
+    && find /out -type f \( -name '*.map' -o -name '*.md' -o -name '*.d.ts' -o -name '*.nft.json' \) -delete \
+    && rm -f /out/node_modules/.prisma/client/libquery_engine* /out/node_modules/@prisma/client/runtime/*.wasm* \
+    && rm -rf /out/node_modules/@img/*musl*
 
 # Node, distroless, no shell.
 FROM gcr.io/distroless/nodejs22-debian13@sha256:18cfb30cddc42315df630272b093422e18cc692168fc5c0d46b201a1735c250b

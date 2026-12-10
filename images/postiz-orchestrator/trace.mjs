@@ -12,7 +12,7 @@ const dropped = [
   'next', 'playwright', 'playwright-core', 'prettier', 'prisma', 'rollup', 'sass', 'tailwindcss', 'tsup',
   'typescript', 'vite', '@img/sharp-libvips-linuxmusl-x64', '@img/sharp-linuxmusl-x64', '@sentry/nextjs',
   '@sentry/profiling-node', '@sentry-internal/node-cpu-profiler', 'fb-dotslash', 'react-native', 'metro',
-  '@angular-devkit', '@blueprintjs', 'katex', 'caniuse-lite',
+  '@angular-devkit', '@blueprintjs', 'katex', 'caniuse-lite', 'vitest', 'metro-source-map',
 ].filter((p) => !keep.has(p)).map((p) => `node_modules/${p}/**`);
 const { fileList } = await nodeFileTrace(entries, {
   base,
@@ -23,10 +23,12 @@ const { fileList } = await nodeFileTrace(entries, {
     '**/*.{map,md,ts,mts,cts}',
   ],
 });
-// Whole package directories, not just the traced files: Node and Bun resolve a package's "exports"
-// differently (stripe: its "bun" condition is the worker build), so one tree has to serve both.
-// Prisma's runtime ships every database's wasm and engine variants; Postgres on the client engine uses one.
-const junk = /\.(map|md|ts|mts|cts)$|@prisma\/client\/runtime\/(.*\.(mjs|wasm-base64\.js)$|(library|binary|edge|index-browser|query_engine)|query_compiler_bg\.(?!postgresql\.js$))|\/(tests?|__tests__)\/|\/core-bridge\/releases\/(?!x86_64-unknown-linux-gnu)/;
+// Whole package directories, not just the traced files: a package reads data files (googleapis docs,
+// wasm) by path, which the tracer cannot always see.
+// Prisma's runtime ships every database's wasm and engine variants; Postgres on the client engine uses one
+// (no Rust query engine). The CLI (migration job only) keeps its schema wasm and its engines directory,
+// which it checks for write access when an engine file is missing.
+const junk = /\.(map|md|ts|mts|cts|tsbuildinfo|rs|mdx)$|\/prisma\/build\/(query_engine|query_compiler)_bg\.|@prisma\/client\/runtime\/(.*\.(mjs|wasm-base64\.js)$|(library|binary|edge|index-browser|query_engine)|query_compiler_bg\.(?!postgresql\.js$))|\/(tests?|__tests__)\/|\/core-bridge\/releases\/(?!x86_64-unknown-linux-gnu)/;
 const out = new Set();
 const roots = new Set();
 for (const f of fileList) {
