@@ -1,0 +1,11 @@
+description: Apache Tika server (standard, no OCR) on a jlink'd JRE with AppCDS archives
+source: https://github.com/apache/tika
+licence: Apache-2.0
+# renovate: datasource=maven depName=org.apache.tika:tika-server-standard
+version: 4.3.0
+revision: 1
+compare: apache/tika:{version}
+smoke:
+  port: 9998
+  path: /tika
+  timeout: 90
