@@ -64,6 +64,6 @@ jobs:
       contents: read
       packages: write
       id-token: write
-    uses: ./.github/workflows/image-publish.yml
+    uses: $/.github/workflows/image-publish.yml
     with:
       name: ${{ matrix.name }}

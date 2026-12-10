@@ -53,8 +53,10 @@ jobs:
             args="$(scripts/meta.sh "$n" build-args)"
             jq -cn --arg name "$n" --arg args "$args" '{name: $name, "build-args": $args}'
           done | jq -cs .)"
-          echo "images=$images" >> "$GITHUB_OUTPUT"
-          echo "any=$([ "$images" != "[]" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          {
+            echo "images=$images"
+            echo "any=$([ "$images" != "[]" ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
           echo "Images: $(jq -r 'map(.name) | join(", ")' <<< "$images")"
 
   build:

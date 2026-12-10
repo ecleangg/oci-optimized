@@ -56,9 +56,8 @@ jobs:
         run: |
           scripts/meta.sh "$NAME"
           epoch="$(git log -1 --format=%ct -- "images/$NAME")"
-          echo "epoch=$epoch" >> "$GITHUB_OUTPUT"
-          echo "created=$(date -u -d "@$epoch" +%FT%TZ)" >> "$GITHUB_OUTPUT"
           {
+            echo "epoch=$epoch"
             echo "labels<<ECLEAN_EOF"
             echo "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
             echo "org.opencontainers.image.url=https://github.com/$GITHUB_REPOSITORY/tree/main/images/$NAME"
