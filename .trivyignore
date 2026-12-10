@@ -1,5 +1,0 @@
-# The CI build scan (shared docker-build.yml) reads this repo-root file; per-image files are read by the
-# publish workflow. Rule gcp-service-account: the openpanel-dashboard bundle holds the GCS storage
-# form's help text, a placeholder {"type": "service_account", ...} and the sentence naming that field;
-# no key material (no private key block) is in the bundle. See images/openpanel-dashboard/.trivyignore.
-gcp-service-account
