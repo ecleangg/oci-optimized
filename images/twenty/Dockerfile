@@ -79,6 +79,10 @@ COPY --from=src /packages/twenty-server/patches packages/twenty-server/patches
 COPY --from=src /packages/twenty-shared/package.json packages/twenty-shared/
 COPY --from=src /packages/twenty-client-sdk/package.json packages/twenty-client-sdk/
 COPY --from=src /packages/twenty-oxlint-rules/package.json packages/twenty-oxlint-rules/
+# tar 7.x (e2b, via the lockfile's ^7 ranges) carries 40+ HIGH advisories fixed in 8.0.2+, and
+# unzipper 0.12.3 a zip-slip fixed in 0.12.5; force the fixed releases (tar 8.0.5 is the one the
+# server already locks; newer 8.1.x is inside the 3-day npm age gate). Drop once upstream's lock does.
+RUN node -e 'const f="package.json",p=JSON.parse(require("fs").readFileSync(f));Object.assign(p.resolutions,{tar:"8.0.5",unzipper:"0.12.5"});require("fs").writeFileSync(f,JSON.stringify(p))'
 RUN --mount=type=cache,target=/root/.yarn/berry/cache \
     node .yarn/releases/yarn-*.cjs workspaces focus --production twenty-emails twenty-shared twenty-client-sdk twenty-server \
  && find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' -o -name '*.markdown' \) -delete \
