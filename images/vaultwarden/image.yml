@@ -1,0 +1,15 @@
+description: "Vaultwarden (Bitwarden-compatible server), static musl binary, SQLite only, mimalloc, on scratch"
+source: https://github.com/dani-garcia/vaultwarden
+licence: AGPL-3.0-only
+# renovate: datasource=github-releases depName=dani-garcia/vaultwarden
+version: 1.37.5
+revision: 1
+compare: vaultwarden/server:{version}-alpine
+compare-port: 80
+platforms: [linux/amd64]
+smoke:
+  port: 8080
+  path: /alive
+  timeout: 90
+  env:
+    I_REALLY_WANT_VOLATILE_STORAGE: "true"
