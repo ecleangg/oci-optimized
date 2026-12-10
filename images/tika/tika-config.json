@@ -1,0 +1,6 @@
+{
+  "pipes": {
+    "numClients": 1,
+    "forkedJvmArgs": ["-XX:+UseSerialGC", "-Xss512k", "-Xms16m", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:TieredStopAtLevel=1", "-XX:SharedArchiveFile=/opt/tika/child.jsa"]
+  }
+}
