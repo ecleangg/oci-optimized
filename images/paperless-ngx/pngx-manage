@@ -1,0 +1,3 @@
+#!/bin/sh
+# Every paperless management command (document_exporter, createsuperuser, ...) is a symlink to this one.
+cd /usr/src/paperless/src && exec python3 manage.py "${0##*/}" "$@"
