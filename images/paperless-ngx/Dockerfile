@@ -59,6 +59,7 @@ ADD --checksum=sha256:${JBIG2ENC_SHA256} https://github.com/paperless-ngx/builde
 FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
 ARG VERSION
 LABEL org.opencontainers.image.licenses="GPL-3.0-only"
+# No pip in the image (its vendored bom.cdx.json lists setuptools 70.3.0, which Trivy reports as installed).
 # Runtime packages. OCR: tesseract with eng + swe (and osd, which OCRmyPDF needs for rotation), ghostscript,
 # unpaper, pngquant, jbig2dec/jbig2enc, qpdf, poppler. fonts-liberation: text-file thumbnails; icc-profiles-free:
 # PDF/A; libmagic1 + media-types: mime detection. Not installed: curl, gosu, gnupg, database clients.
@@ -71,6 +72,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,t
  && groupadd -g 1000 paperless && useradd -u 1000 -g 1000 -d /tmp -M -s /usr/sbin/nologin paperless \
  && rm -rf /usr/share/doc /usr/share/man /usr/share/info /usr/share/lintian /usr/share/locale /usr/share/bug \
       /var/log/* /usr/bin/apt* /usr/lib/apt \
+      /usr/local/lib/python3.14/site-packages/pip* /usr/local/lib/python3.14/ensurepip /usr/local/bin/pip* \
  && find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 
 COPY --from=build /opt/venv /opt/venv
