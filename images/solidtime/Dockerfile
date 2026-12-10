@@ -10,7 +10,7 @@ ADD https://github.com/solidtime-io/solidtime/archive/refs/tags/v${VERSION}.tar.
 WORKDIR /app
 RUN --mount=type=cache,target=/tmp/composer \
     tar xzf /src.tgz --strip-components=1 \
- && COMPOSER_CACHE_DIR=/tmp/composer composer install --no-dev --classmap-authoritative \
+ && COMPOSER_CACHE_DIR=/tmp/composer composer update --no-dev --classmap-authoritative \
       --no-scripts --no-progress --no-interaction --ignore-platform-reqs
 
 # Frontend assets; only public/build leaves this stage. Vite imports from vendor (Filament, Ziggy).
