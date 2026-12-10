@@ -112,7 +112,7 @@ jobs:
           docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .Provenance}}' | jq -e 'length > 0' > /dev/null
           docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .SBOM}}' | jq -e 'length > 0' > /dev/null
       - name: Scan image
-        uses: ecleangg/.github/.github/actions/trivy-image@37ece5693f054034db136a3ddde8b866af064113 # main
+        uses: ecleangg/.github/.github/actions/trivy-image@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
         with:
           image: ${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}
           registry-username: ${{ github.actor }}
