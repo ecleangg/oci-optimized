@@ -10,8 +10,11 @@ ADD https://github.com/solidtime-io/solidtime/archive/refs/tags/v${VERSION}.tar.
 WORKDIR /app
 RUN --mount=type=cache,target=/tmp/composer \
     tar xzf /src.tgz --strip-components=1 \
- && COMPOSER_CACHE_DIR=/tmp/composer composer update --no-dev --classmap-authoritative \
-      --no-scripts --no-progress --no-interaction --ignore-platform-reqs
+ && export COMPOSER_CACHE_DIR=/tmp/composer \
+# Resolve for PHP 8.3 (the image's), not the PHP 8.4 this stage runs, so Symfony 8 stays out.
+ && composer config platform.php 8.3.37 \
+ && composer update --no-dev --classmap-authoritative --no-scripts --no-progress --no-interaction \
+      --ignore-platform-req='ext-*' --ignore-platform-req='lib-*'
 
 # Frontend assets; only public/build leaves this stage. Vite imports from vendor (Filament, Ziggy).
 FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS web
