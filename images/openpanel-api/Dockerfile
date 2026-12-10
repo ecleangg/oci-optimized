@@ -46,19 +46,19 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
  && find node_modules/.bun -maxdepth 1 -name '*musl*' -prune -exec rm -rf {} + \
  && find node_modules packages -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' -o -name '*.test.ts' \) -delete \
  && rm -rf apps/api/scripts apps/api/e2e \
- && cd node_modules/.bun && rm -rf next@* @next+* playwright-core@* esbuild@* @esbuild+* lightningcss* typescript@* prettier@* prisma@* vite@* vitest@* @vitest+* rollup@* tinypool@* h3@2* \
+ && cd node_modules/.bun && rm -rf next@* @next+* playwright-core@* esbuild@* @esbuild+* lightningcss* typescript@* prettier@* prisma@* vite@* vitest@* @vitest+* rollup@* tinypool@* h3@2* @vue+server-renderer@* \
  && find @prisma+client* -type f \( -name '*.cockroachdb.*' -o -name '*.mysql.*' -o -name '*.sqlite.*' -o -name '*.sqlserver.*' \) -delete \
  && cd ../../packages/db/src/generated/prisma && mv libquery_engine-*.so.node libquery_engine.so.node \
 # the ClickHouse code migration writes its SQL dump next to itself (writeSqlDump): only that dir is writable
  && chown 65532:65532 ../../code-migrations
 
-# ---- the Prisma CLI with its schema engine, for the one-shot migration only (effect overridden:
-# @prisma/config pins a vulnerable 3.16) ----
+# ---- the Prisma CLI with its schema engine, for the one-shot migration only (effect and deepmerge-ts
+# overridden: @prisma/config pins vulnerable ones) ----
 FROM ${BUN} AS prisma-cli
 ARG PRISMA_VERSION
 WORKDIR /opt/prisma
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    echo '{"name":"prisma-cli","private":true,"overrides":{"effect":"^3.22.1"}}' > package.json && bun add --exact "prisma@${PRISMA_VERSION}" \
+    echo '{"name":"prisma-cli","private":true,"overrides":{"effect":"^3.22.1","deepmerge-ts":"8.0.0"}}' > package.json && bun add --exact "prisma@${PRISMA_VERSION}" \
  && find node_modules -name '*.map' -delete \
  && cd node_modules/@prisma/engines && rm libquery_engine* && mv schema-engine-* schema-engine \
  && cd ../../prisma/build && rm query_engine_bg.* query_compiler_bg.*
