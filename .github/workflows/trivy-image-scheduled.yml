@@ -40,7 +40,7 @@ jobs:
       contents: read
       packages: read
       id-token: write # Asked for by the shared workflow (OpenBao login for Forgejo images, unused here).
-    uses: ecleangg/.github/.github/workflows/trivy-image-scheduled.yml@895e3f29a376102a5ceedf7a3e14bb9b0be4278e # main
+    uses: ecleangg/.github/.github/workflows/trivy-image-scheduled.yml@f98ca2c64e78f11632b1845c2501daf710dc307b # main
     with:
       runs-on: ubuntu-24.04
       image: ghcr.io/ecleangg/${{ matrix.name }}:latest
