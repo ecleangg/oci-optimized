@@ -12,7 +12,8 @@ set -euo pipefail
 cd "${0%/*}/.."
 
 name="${1:?image name}" ref="${2:?image reference}"
-eval "$(yq -o=shell '{"img": .}' "images/$name/image.yml")"
+vars=$(yq -o=shell '{"img": .}' "images/$name/image.yml") # an assignment, so a parse error stops the script
+eval "$vars"
 
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 compare="${img_compare:-}"; compare="${compare//\{version\}/${img_version:-}}"

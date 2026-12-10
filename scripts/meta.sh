@@ -11,7 +11,8 @@ file="images/$name/image.yml"
 [[ -f $file ]] || { echo "missing $file" >&2; exit 1; }
 
 # One yq call: every key becomes img_<path> (nested keys joined with _, list items _0, _1, ...).
-eval "$(yq -o=shell '{"img": .}' "$file")"
+vars=$(yq -o=shell '{"img": .}' "$file") # an assignment, so a parse error stops the script
+eval "$vars"
 
 version="${img_version:-}" revision="${img_revision:-}"
 [[ -n $version ]] || { echo "$file: version is required" >&2; exit 1; }
