@@ -1,0 +1,16 @@
+description: Postiz backend (NestJS API) on Node, Prisma on the pg driver adapter. No pm2, nginx or boot-time db push; migrate with a one-shot run of this image (see below)
+source: https://github.com/gitroomhq/postiz-app
+licence: AGPL-3.0-only
+# renovate: datasource=github-releases depName=gitroomhq/postiz-app extractVersion=^v(?<version>.+)$
+version: 2.26.2        # production runs 2.26.0; 2.26.1 and 2.26.2 are patch releases
+revision: 1
+# Upstream is one container (pm2 + nginx): it listens on 5000, nginx proxies /api to the backend.
+compare: ghcr.io/gitroomhq/postiz-app:v{version}
+compare-port: 5000
+gate: enforce
+platforms: [linux/amd64]
+# Migration job (replaces upstream's `prisma db push` at boot), the same image with another command:
+#   node_modules/prisma/build/index.js db push --skip-generate --schema schema/schema.prisma
+# Bun was tried and is not shipped: it needs libstdc++ (distroless/cc), whole react/react-dom, the googleapis
+# docs dir and a music-metadata require export patch, and was never clean on the smoke endpoints.
+# test/smoke.sh replaces the generic smoke test: the backend needs Postgres, Valkey and Temporal.

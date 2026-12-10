@@ -1,0 +1,34 @@
+Why: @sentry/profiling-node is a native addon Bun cannot load and that costs memory.
+Sentry stays; only the CPU profiler integration is dropped.
+
+diff --git a/libraries/nestjs-libraries/src/sentry/initialize.sentry.ts b/libraries/nestjs-libraries/src/sentry/initialize.sentry.ts
+index a4b73e2..66dd68d 100644
+--- a/libraries/nestjs-libraries/src/sentry/initialize.sentry.ts
++++ b/libraries/nestjs-libraries/src/sentry/initialize.sentry.ts
+@@ -1,5 +1,4 @@
+ import * as Sentry from '@sentry/nestjs';
+-import { nodeProfilingIntegration } from '@sentry/profiling-node';
+ import { capitalize } from 'lodash';
+ 
+ export const setSentryUserContext = (params: {
+@@ -196,8 +195,6 @@ export const initializeSentry = (appName: string, allowLogs = false) => {
+       dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+       spotlight: process.env.SENTRY_SPOTLIGHT === '1',
+       integrations: [
+-        // Add our Profiling integration
+-        nodeProfilingIntegration(),
+         Sentry.consoleLoggingIntegration({
+           levels: ['log', 'info', 'warn', 'error', 'debug', 'assert', 'trace'],
+         }),
+@@ -248,11 +245,6 @@ export const initializeSentry = (appName: string, allowLogs = false) => {
+       enableLogs: true,
+       // no token leaves through a recorded url
+       ...sentryScrubHooks,
+-
+-      // Profiling
+-      profileSessionSampleRate:
+-        process.env.NODE_ENV === 'development' ? 1.0 : 0.4,
+-      profileLifecycle: 'trace',
+     });
+   } catch (err) {
+     console.log(err);
