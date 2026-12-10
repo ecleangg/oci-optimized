@@ -13,7 +13,7 @@ RUN mkdir -p /out/lib /out/fonts \
  && cp -a /etc/fonts /out/fonts.conf.d \
  && cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf /out/fonts/
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=upstream /out/lib /opt/imgproxy/lib
 COPY --from=upstream /opt/imgproxy/bin/imgproxy /usr/local/bin/imgproxy
 COPY --from=upstream /out/fonts.conf.d /etc/fonts
