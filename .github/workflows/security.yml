@@ -23,7 +23,7 @@ jobs:
   security:
     permissions:
       contents: read
-    uses: ecleangg/.github/.github/workflows/security.yml@98ff331ea87c1548675c0e2b270e8d1e5dc6d86d # ci/toolchains
+    uses: ecleangg/.github/.github/workflows/security.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
     with:
       runs-on: ubuntu-24.04
       workflows: true

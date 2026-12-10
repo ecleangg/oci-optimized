@@ -19,7 +19,7 @@ jobs:
       actions: write
       packages: write
       id-token: write # eclean-ci app token for the stale job
-    uses: ecleangg/.github/.github/workflows/repo-health.yml@98ff331ea87c1548675c0e2b270e8d1e5dc6d86d # ci/toolchains
+    uses: ecleangg/.github/.github/workflows/repo-health.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
     # Production pins image digests that the shared package prune does not know about, so
     # published versions are never pruned here.
     with:
