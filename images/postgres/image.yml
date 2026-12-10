@@ -1,4 +1,4 @@
-description: PostgreSQL with pgBackRest, PoWA's extensions and pgvector on Debian trixie; no Patroni, JIT or perl
+description: PostgreSQL with pgBackRest, hypopg and pgvector on Debian trixie; no Patroni, JIT or perl
 source: https://github.com/postgres/postgres
 licence: PostgreSQL
 # renovate: datasource=docker depName=postgres versioning=loose extractVersion=^(?<version>\d+\.\d+)-trixie$

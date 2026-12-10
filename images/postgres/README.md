@@ -1,11 +1,11 @@
 # postgres
 
-PostgreSQL 19.0 on Debian trixie-slim with pgBackRest 2.60.1, the PoWA 5.3 extensions and pgvector 0.8.7.
+PostgreSQL 19.0 on Debian trixie-slim with pgBackRest 2.60.1, hypopg and pgvector 0.8.7.
 Upstream: https://github.com/postgres/postgres (compared with `postgres:19.0-trixie`).
 
 ## Differences from upstream
 
-- Extra packages from the PostgreSQL apt repository: pgBackRest, pgvector, powa, pg_qualstats, pg_stat_kcache, pg_wait_sampling, pg_track_settings, hypopg. Contrib is included. `shared_preload_libraries` is not set; pass it with `-c`.
+- Extra packages from the PostgreSQL apt repository: pgBackRest, pgvector, hypopg. Contrib is included (pg_stat_statements, auto_explain). `shared_preload_libraries` is not set; pass it with `-c` (production: `pg_stat_statements,auto_explain`; hypopg is not preloaded). PoWA and its extensions are not included.
 - Removed: Patroni, JIT/LLVM (`postgresql-19-jit`, so keep `jit=off` or leave it unused), perl, python, systemd, postgresql-common, apt and dpkg binaries, setuid files, docs, man pages, translations and LLVM bitcode. This keeps the image small.
 - Packages are unpacked with dpkg and the postinst scripts that only call postgresql-common are dropped, so that dependency tree never installs. `/var/lib/dpkg/status` still lists every package, so scanners see them.
 - Security updates newer than the pinned base digest are unpacked over it at build time.

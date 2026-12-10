@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # PostgreSQL on Debian trixie (glibc and ICU must match the cluster's) with pgBackRest and the
-# extensions PoWA and the apps use, all from the PostgreSQL project's apt repository. Not in
+# extensions the apps and monitoring use, all from the PostgreSQL project's apt repository. Not in
 # the image: Patroni, JIT (postgresql-<major>-jit, LLVM), perl, python, postgresql-common, systemd,
 # apt/dpkg tools and locales other than C.UTF-8 and en_US.UTF-8.
 # A shell stays: archive_command, restore_command and the entrypoint run through /bin/sh.
@@ -55,8 +55,7 @@ mkdir -p /dl/partial
 apt-get install -qq -y --no-install-recommends --download-only -o Dir::Cache::archives=/dl \
   "postgresql-$pg=$VERSION-*" "postgresql-client-$pg=$VERSION-*" \
   "pgbackrest=$PGBACKREST_VERSION-*" "postgresql-$pg-pgvector=$PGVECTOR_VERSION-*" \
-  "postgresql-$pg-powa" "postgresql-$pg-pg-qualstats" "postgresql-$pg-pg-stat-kcache" \
-  "postgresql-$pg-pg-wait-sampling" "postgresql-$pg-pg-track-settings" "postgresql-$pg-hypopg"
+  "postgresql-$pg-hypopg"
 mkdir /debs
 shopt -s extglob nullglob
 cp /dl-up/*.deb /debs/

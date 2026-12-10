@@ -8,8 +8,8 @@ ref="${IMAGE_REF:?IMAGE_REF}" c="smoke-postgres-test"
 trap 'docker rm -f "$c" &> /dev/null || :' EXIT
 
 docker run -d --name "$c" -e POSTGRES_PASSWORD=smoke -e POSTGRES_DB=app "$ref" postgres \
-  -c shared_preload_libraries=pg_stat_statements,powa,pg_stat_kcache,pg_qualstats,pg_wait_sampling \
-  -c jit=off > /dev/null
+  -c shared_preload_libraries=pg_stat_statements,auto_explain \
+  -c auto_explain.log_min_duration=500 -c jit=off > /dev/null
 
 ready() {
   local t0=$SECONDS
@@ -26,10 +26,10 @@ q() { docker exec "$c" psql -qAt -v ON_ERROR_STOP=1 -U postgres -d app -c "$1"; 
 # expect <value> <sql>: an assignment first, so a failing query stops the script.
 expect() { local got; got="$(q "$2")"; [[ $got == "$1" ]] || { echo "'$2' gave '$got', want '$1'" >&2; exit 1; }; }
 
-q "CREATE EXTENSION pg_stat_statements; CREATE EXTENSION powa CASCADE; CREATE EXTENSION pg_qualstats;
-   CREATE EXTENSION pg_stat_kcache; CREATE EXTENSION pg_wait_sampling; CREATE EXTENSION pg_track_settings;
-   CREATE EXTENSION hypopg; CREATE EXTENSION vector;" > /dev/null
-expect 8 "SELECT count(*) FROM pg_extension WHERE extname IN ('pg_stat_statements','powa','pg_qualstats','pg_stat_kcache','pg_wait_sampling','pg_track_settings','hypopg','vector')"
+q "CREATE EXTENSION pg_stat_statements; CREATE EXTENSION hypopg; CREATE EXTENSION vector;" > /dev/null
+expect 3 "SELECT count(*) FROM pg_extension WHERE extname IN ('pg_stat_statements','hypopg','vector')"
+# auto_explain is preloaded: its setting exists.
+expect 500 "SELECT setting FROM pg_settings WHERE name = 'auto_explain.log_min_duration'" 
 expect 1 "SELECT '[1,2,3]'::vector <-> '[1,2,4]'::vector"
 expect bC.UTF-8 "SELECT datlocprovider::text || datlocale FROM pg_database WHERE datname = 'app'"
 expect 19 "SELECT current_setting('server_version_num')::int / 10000"
