@@ -1,0 +1,17 @@
+description: solidtime time tracker on FrankenPHP, distroless, Postgres
+source: https://github.com/solidtime-io/solidtime
+licence: AGPL-3.0-only
+# renovate: datasource=github-releases depName=solidtime-io/solidtime
+version: 0.24.0
+revision: 1
+compare: solidtime/solidtime:{version}
+compare-port: 8000
+smoke:
+  port: 8000
+  path: /health-check/up
+  timeout: 90
+  env:
+    APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    APP_URL: http://localhost:8000
+    DB_CONNECTION: pgsql
+    DB_HOST: 127.0.0.1

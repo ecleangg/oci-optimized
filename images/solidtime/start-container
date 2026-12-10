@@ -1,0 +1,90 @@
+#!/usr/local/bin/php
+<?php
+// Replaces upstream's start-container, supervisord and supercronic: this image has no shell. Same
+// CONTAINER_MODE (http, horizon, scheduler, worker), WORKER_COMMAND and AUTO_DB_MIGRATE.
+// Routes, views and events are cached at build time; only the config cache depends on the
+// environment, so that is the one thing rebuilt at start.
+const ROOT = '/var/www/html';
+
+function run_to_exec(array $argv): never
+{
+    if (!str_contains($argv[0], '/')) {
+        foreach (explode(':', getenv('PATH') ?: '/usr/local/bin') as $dir) {
+            if (is_executable("$dir/$argv[0]")) {
+                $argv[0] = "$dir/$argv[0]";
+                break;
+            }
+        }
+    }
+    pcntl_exec($argv[0], array_slice($argv, 1));
+    fwrite(STDERR, "cannot execute $argv[0]\n");
+    exit(127);
+}
+
+function artisan(string ...$args): int
+{
+    $p = proc_open([PHP_BINARY, ROOT . '/artisan', '--no-interaction', ...$args], [STDIN, STDOUT, STDERR], $pipes, ROOT);
+    return proc_close($p);
+}
+
+function prepare(): void
+{
+    foreach (['framework/sessions', 'framework/cache', 'logs', 'app/public'] as $d) {
+        @mkdir(ROOT . "/storage/$d", 0775, true);
+    }
+    if (getenv('AUTO_DB_MIGRATE') === 'true') {
+        echo "Auto database migration enabled.\n";
+        if (artisan('migrate', '--isolated', '--force') !== 0) {
+            exit(1);
+        }
+    }
+    artisan('config:cache');
+}
+
+$mode = getenv('CONTAINER_MODE') ?: 'http';
+echo "Container mode: $mode\n";
+
+if ($argc > 1) {
+    run_to_exec(array_slice($argv, 1));
+}
+
+switch ($mode) {
+    case 'http':
+        prepare();
+        putenv('LARAVEL_OCTANE=1');
+        putenv('APP_BASE_PATH=' . ROOT);
+        putenv('APP_PUBLIC_PATH=' . ROOT . '/public');
+        putenv('MAX_REQUESTS=' . (getenv('MAX_REQUESTS') ?: '500'));
+        putenv('REQUEST_MAX_EXECUTION_TIME=120');
+        run_to_exec(['frankenphp', 'run', '--config', '/etc/frankenphp/Caddyfile']);
+    case 'horizon':
+        prepare();
+        run_to_exec([PHP_BINARY, ROOT . '/artisan', 'horizon']);
+    case 'worker':
+        if (!getenv('WORKER_COMMAND')) {
+            fwrite(STDERR, "WORKER_COMMAND is undefined.\n");
+            exit(1);
+        }
+        prepare();
+        // Split on whitespace: there is no shell for quoting.
+        run_to_exec(preg_split('/\s+/', trim(getenv('WORKER_COMMAND'))));
+    case 'scheduler':
+        prepare();
+        artisan('schedule:clear-cache');
+        // What supercronic did: schedule:run at the start of every minute, runs may overlap.
+        pcntl_async_signals(true);
+        pcntl_signal(SIGTERM, fn () => exit(0));
+        pcntl_signal(SIGINT, fn () => exit(0));
+        while (true) {
+            touch('/tmp/scheduler-heartbeat');
+            usleep((int) ((60 - fmod(microtime(true), 60)) * 1e6));
+            if (pcntl_fork() === 0) {
+                pcntl_exec(PHP_BINARY, [ROOT . '/artisan', 'schedule:run', '--no-interaction']);
+                exit(127);
+            }
+            while (pcntl_waitpid(-1, $status, WNOHANG) > 0);
+        }
+    default:
+        fwrite(STDERR, "Container mode mismatched.\n");
+        exit(1);
+}

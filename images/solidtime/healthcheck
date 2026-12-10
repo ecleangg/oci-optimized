@@ -1,0 +1,11 @@
+#!/usr/local/bin/php
+<?php
+// Same name and modes as upstream's healthcheck. There is no curl or shell here, so http uses PHP.
+$mode = getenv('CONTAINER_MODE') ?: 'http';
+$ok = match ($mode) {
+    'http' => @file_get_contents('http://127.0.0.1:8000/health-check/up', false, stream_context_create(['http' => ['timeout' => 3]])) !== false,
+    'horizon' => proc_close(proc_open([PHP_BINARY, '/var/www/html/artisan', 'horizon:status'], [STDIN, STDOUT, STDERR], $pipes)) === 0,
+    'scheduler' => time() - (int) @filemtime('/tmp/scheduler-heartbeat') < 120,
+    default => true,
+};
+exit($ok ? 0 : 1);
