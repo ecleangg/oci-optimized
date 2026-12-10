@@ -1,0 +1,5 @@
+{
+  "seroval": "1.9.1",
+  "seroval-plugins": "1.9.0",
+  "@trpc/server": "^11.8.0"
+}

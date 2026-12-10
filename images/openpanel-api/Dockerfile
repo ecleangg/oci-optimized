@@ -30,30 +30,35 @@ COPY --from=src /patches patches/
 COPY --from=src /apps apps/
 COPY --from=src /packages packages/
 COPY --from=src /tooling tooling/
+# Overrides for the fixed releases of what upstream's lockfile pins vulnerable (Trivy HIGH/CRITICAL);
+# merged into the root package.json, so the lockfile re-resolves. Drop each once upstream's lock does.
+COPY overrides.json /tmp/overrides.json
+RUN bun -e 'const f="package.json",p=await Bun.file(f).json();Object.assign(p.overrides,await Bun.file("/tmp/overrides.json").json());await Bun.write(f,JSON.stringify(p,null,2))'
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun install --frozen-lockfile --linker=isolated && bun run codegen
+    bun install --linker=isolated && bun run codegen
 # Production closure of the api only, inheriting the generated sources. Then cut what a running
 # server never reads: sourcemaps, typings, markdown, tests, the musl native variants, mock fixtures,
-# and what the api's closure pulls in without loading (Next.js, its SWC, esbuild, TypeScript, the
-# Prisma CLI, the other databases' Prisma wasm). The engine gets a fixed name for the env below.
+# and what the api's closure pulls in without loading (Next.js, its SWC, esbuild, TypeScript, vite and
+# vitest with rollup and tinypool, h3 2 beta, the Prisma CLI, the other databases' Prisma wasm). The engine gets a fixed name for the env below.
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     find . -maxdepth 4 -type d -name node_modules -prune -exec rm -rf {} + \
  && bun install --production --frozen-lockfile --linker=isolated --filter '@openpanel/api' \
  && find node_modules/.bun -maxdepth 1 -name '*musl*' -prune -exec rm -rf {} + \
  && find node_modules packages -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' -o -name '*.test.ts' \) -delete \
  && rm -rf apps/api/scripts apps/api/e2e \
- && cd node_modules/.bun && rm -rf next@* @next+* playwright-core@* esbuild@* @esbuild+* lightningcss* typescript@* prettier@* prisma@* \
+ && cd node_modules/.bun && rm -rf next@* @next+* playwright-core@* esbuild@* @esbuild+* lightningcss* typescript@* prettier@* prisma@* vite@* vitest@* @vitest+* rollup@* tinypool@* h3@2* \
  && find @prisma+client* -type f \( -name '*.cockroachdb.*' -o -name '*.mysql.*' -o -name '*.sqlite.*' -o -name '*.sqlserver.*' \) -delete \
  && cd ../../packages/db/src/generated/prisma && mv libquery_engine-*.so.node libquery_engine.so.node \
 # the ClickHouse code migration writes its SQL dump next to itself (writeSqlDump): only that dir is writable
  && chown 65532:65532 ../../code-migrations
 
-# ---- the Prisma CLI with its schema engine, for the one-shot migration only ----
+# ---- the Prisma CLI with its schema engine, for the one-shot migration only (effect overridden:
+# @prisma/config pins a vulnerable 3.16) ----
 FROM ${BUN} AS prisma-cli
 ARG PRISMA_VERSION
 WORKDIR /opt/prisma
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    echo '{"name":"prisma-cli","private":true}' > package.json && bun add --exact "prisma@${PRISMA_VERSION}" \
+    echo '{"name":"prisma-cli","private":true,"overrides":{"effect":"^3.22.1"}}' > package.json && bun add --exact "prisma@${PRISMA_VERSION}" \
  && find node_modules -name '*.map' -delete \
  && cd node_modules/@prisma/engines && rm libquery_engine* && mv schema-engine-* schema-engine \
  && cd ../../prisma/build && rm query_engine_bg.* query_compiler_bg.*

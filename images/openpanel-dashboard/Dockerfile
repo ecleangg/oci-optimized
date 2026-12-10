@@ -23,8 +23,12 @@ COPY --from=src /patches patches/
 COPY --from=src /apps apps/
 COPY --from=src /packages packages/
 COPY --from=src /tooling tooling/
+# Overrides for the fixed releases of what upstream's lockfile pins vulnerable (Trivy HIGH/CRITICAL);
+# merged into the root package.json, so the lockfile re-resolves. Drop each once upstream's lock does.
+COPY overrides.json /tmp/overrides.json
+RUN bun -e 'const f="package.json",p=await Bun.file(f).json();Object.assign(p.overrides,await Bun.file("/tmp/overrides.json").json());await Bun.write(f,JSON.stringify(p,null,2))'
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun install --frozen-lockfile --linker=isolated
+    bun install --linker=isolated
 # The tracking scripts the self-hosted dashboard serves.
 COPY --from=src /apps/public/public/op1.js /apps/public/public/op1-replay.js apps/start/public/
 # Nitro's output ships `esm-env-runtime` where @number-flow/react imports `esm-env` (as upstream's
