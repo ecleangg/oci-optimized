@@ -1,0 +1,12 @@
+description: imgproxy (on-the-fly image resizer) repacked on distroless cc with jemalloc and no Lambda adapter
+source: https://github.com/imgproxy/imgproxy
+licence: MIT
+# renovate: datasource=github-releases depName=imgproxy/imgproxy extractVersion=^v(?<version>.+)$
+version: 4.0.27
+revision: 1
+compare: ghcr.io/imgproxy/imgproxy:v{version}
+platforms: [linux/amd64]
+smoke:
+  port: 8080
+  path: /health
+  timeout: 90
