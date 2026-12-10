@@ -87,6 +87,7 @@ RUN python -m compileall -q --invalidation-mode unchecked-hash /opt/start.py \
 ENV PATH=/opt/venv/bin:$PATH VIRTUAL_ENV=/opt/venv HOME=/tmp XDG_CACHE_HOME=/tmp/.cache \
     PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PNGX_CONTAINERIZED=1 \
     PYTHONWARNINGS="ignore:::django.http.response:517" PAPERLESS_STATICDIR=/usr/src/paperless/static
+RUN find / -xdev \( -iname '*setuptools*' -o -name PKG-INFO \) -not -path '/proc/*' | head -30; grep -rl -E '^Version: 70\.3\.0' --include=METADATA --include=PKG-INFO / 2>/dev/null | head
 USER 1000:1000
 WORKDIR /usr/src/paperless/src
 VOLUME ["/usr/src/paperless/data", "/usr/src/paperless/media", "/usr/src/paperless/consume", "/usr/src/paperless/export"]
