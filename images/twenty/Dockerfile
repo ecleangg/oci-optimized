@@ -110,10 +110,9 @@ COPY migrate.mjs /app/migrate.mjs
 # No shell, npm, yarn or psql: migrations run through migrate.mjs. (Python is only for the optional
 # local code interpreter, which this deployment does not use.)
 FROM ${NODE} AS node-rt
-RUN --mount=type=cache,target=/var/cache/apk apk add binutils \
- && mkdir -p /out/usr/local/bin /out/lib /out/usr/lib /out/tmp /out/state \
+RUN mkdir -p /out/usr/local/bin /out/lib /out/usr/lib /out/tmp /out/state \
  && chmod 1777 /out/tmp && chown 1000:1000 /out/state \
- && strip --strip-debug -o /out/usr/local/bin/node /usr/local/bin/node \
+ && cp /usr/local/bin/node /out/usr/local/bin/ \
  && cp -a /lib/ld-musl-* /out/lib/ \
  && cp -a /usr/lib/libstdc++.so.6* /usr/lib/libgcc_s.so.1 /usr/lib/libatomic.so.1* /out/usr/lib/
 
