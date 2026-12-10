@@ -1,0 +1,19 @@
+description: Shlink URL shortener with the RoadRunner runtime, SQLite and Postgres
+source: https://github.com/shlinkio/shlink
+licence: MIT
+# renovate: datasource=github-releases depName=shlinkio/shlink extractVersion=^v(?<version>.+)$
+version: 5.1.9
+revision: 1
+compare: shlinkio/shlink:{version}
+compare-port: 8080
+smoke:
+  port: 8080
+  path: /rest/health
+  timeout: 90
+  env:
+    DEFAULT_DOMAIN: localhost
+    IS_HTTPS_ENABLED: "false"
+    DB_DRIVER: sqlite
+    WEB_WORKER_NUM: "2"
+    TASK_WORKER_NUM: "1"
+    INITIAL_API_KEY: smoke-api-key
