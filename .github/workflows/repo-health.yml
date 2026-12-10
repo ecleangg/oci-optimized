@@ -23,5 +23,5 @@ jobs:
     # Production pins image digests that the shared package prune does not know about, so
     # published versions are never pruned here.
     with:
-      runs-on: ubuntu-24.04
+      runs-on: ubuntu-slim
       packages: false
