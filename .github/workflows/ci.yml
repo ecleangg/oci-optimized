@@ -1,0 +1,133 @@
+name: CI
+
+# Pull request check for the images a change touches: build and Trivy scan through the shared
+# ecleangg/.github docker-build.yml, then the smoke test and measurement gate (scripts/smoke.sh)
+# on the same build, answered from the BuildKit layer cache. Public repository: the self-hosted
+# runner groups do not serve it, so every job runs on GitHub-hosted runners.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "Comma-separated image names, or all"
+        type: string
+        default: all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Changed images
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+      any: ${{ steps.list.outputs.any }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: list
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          WANTED: ${{ inputs.images }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then names="$(scripts/images.sh "$WANTED")"
+          else names="$(scripts/images.sh changed "$BASE")"; fi
+          # One matrix entry per image, with its build arguments from image.yml.
+          images="$(jq -r '.[]' <<< "$names" | while read -r n; do
+            args="$(scripts/meta.sh "$n" build-args)"
+            jq -cn --arg name "$n" --arg args "$args" '{name: $name, "build-args": $args}'
+          done | jq -cs .)"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "any=$([ "$images" != "[]" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "Images: $(jq -r 'map(.name) | join(", ")' <<< "$images")"
+
+  build:
+    name: Build
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    permissions:
+      contents: read
+      packages: read
+      id-token: write # Asked for by the shared workflow (forgejo-npm, unused here).
+    uses: ecleangg/.github/.github/workflows/docker-build.yml@895e3f29a376102a5ceedf7a3e14bb9b0be4278e # main
+    with:
+      runs-on: ubuntu-24.04
+      name: ${{ matrix.image.name }}
+      context: images/${{ matrix.image.name }}
+      file: images/${{ matrix.image.name }}/Dockerfile
+      build-args: ${{ matrix.image.build-args }}
+      filters: |
+        image: *
+      heavy-slots: false
+      timeout-minutes: 90
+
+  smoke:
+    name: Smoke ${{ matrix.image.name }}
+    needs: [changes, build]
+    if: needs.changes.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The build job wrote this image's layers to the Actions cache under the same scope (on main);
+      # on a pull request it reads the default branch's cache and builds what changed.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: images/${{ matrix.image.name }}
+          file: images/${{ matrix.image.name }}/Dockerfile
+          build-args: ${{ matrix.image.build-args }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ${{ matrix.image.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.image.name }}
+          github-token: ""
+      - name: Smoke and measure
+        env:
+          NAME: ${{ matrix.image.name }}
+        run: scripts/smoke.sh "$NAME" "$NAME:ci"
+
+  # The one check branch protection needs: passes when every image built, scanned and passed its
+  # smoke test, or when nothing image-related changed.
+  ci:
+    name: CI
+    needs: [changes, build, smoke]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if jq -e 'any(.[]; . == "failure" or . == "cancelled")' <<< "$RESULTS" > /dev/null; then exit 1; fi

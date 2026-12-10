@@ -1,0 +1,27 @@
+name: Repo health
+
+# Weekly housekeeping (ecleangg/.github repo-health.yml): stale issues and pull requests, run logs and
+# artifacts older than a week, unused Actions caches.
+on:
+  schedule:
+    - cron: "41 5 * * 1" # Weekly, Monday 05:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      actions: write
+      packages: write
+      id-token: write # eclean-ci app token for the stale job
+    uses: ecleangg/.github/.github/workflows/repo-health.yml@895e3f29a376102a5ceedf7a3e14bb9b0be4278e # main
+    # Production pins image digests that the shared package prune does not know about, so
+    # published versions are never pruned here.
+    with:
+      runs-on: ubuntu-24.04
+      packages: false

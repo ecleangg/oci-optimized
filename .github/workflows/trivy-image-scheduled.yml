@@ -1,0 +1,47 @@
+name: Image scan
+
+# Weekly scan of every published image's latest tag: reports new findings in the job summary
+# without failing (the next weekly publish rebuilds on patched bases).
+on:
+  schedule:
+    - cron: "37 5 * * 1" # Weekly, Monday 05:37 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: echo "images=$(scripts/images.sh all)" >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: images
+    if: needs.images.outputs.images != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.images.outputs.images) }}
+    permissions:
+      contents: read
+      packages: read
+      id-token: write # Asked for by the shared workflow (OpenBao login for Forgejo images, unused here).
+    uses: ecleangg/.github/.github/workflows/trivy-image-scheduled.yml@895e3f29a376102a5ceedf7a3e14bb9b0be4278e # main
+    with:
+      runs-on: ubuntu-24.04
+      image: ghcr.io/ecleangg/${{ matrix.name }}:latest
+      ignore-file: images/${{ matrix.name }}/.trivyignore
