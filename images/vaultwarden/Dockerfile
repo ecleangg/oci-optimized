@@ -13,11 +13,12 @@ RUN apk add --no-cache musl-dev openssl-dev openssl-libs-static pkgconf
 ADD https://github.com/dani-garcia/vaultwarden.git#${VERSION} /src
 WORKDIR /src
 # Upstream's release profile: opt-level 3, fat LTO, one codegen unit, debuginfo stripped but symbols
-# kept for the profiler. `cargo update` takes the newest crates inside Cargo.toml's ranges.
+# kept for the profiler. Upstream's Cargo.lock is kept (--locked):
+# `cargo update` breaks the build (deny(warnings) vs rustls::crypto::ring::default_provider deprecated).
 # (release-micro's opt-level z saves ~2 MB but runs slower.)
 RUN --mount=type=cache,target=/cargo/registry --mount=type=cache,target=/cargo/git \
     --mount=type=cache,target=/src/target \
-    cargo update && cargo build --release --features sqlite,enable_mimalloc \
+    cargo build --release --locked --features sqlite,enable_mimalloc \
  && install -D target/release/vaultwarden /out/vaultwarden
 # Web vault without source maps (devtools only, half its size); /data owned by the runtime user.
 COPY --from=vault /web-vault /out/web-vault
