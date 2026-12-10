@@ -1,0 +1,9 @@
+description: OpenPanel v3 api and worker (ROLE=api|worker), built from source; one-shot migrations in /app/migrate.ts
+source: https://github.com/Openpanel-dev/openpanel
+licence: AGPL-3.0-only
+# renovate: datasource=github-releases depName=Openpanel-dev/openpanel extractVersion=^v(?<version>3\..+)$
+version: 3.33.0
+revision: 1
+compare: lindesvard/openpanel-api:2.3.0
+compare-port: 3000
+gate: report # v2 api vs the v3 api: different generation (v3 adds the worker role and Redpanda), so no pass/fail.
