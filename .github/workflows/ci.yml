@@ -1,9 +1,9 @@
 name: CI
 
-# Pull request check for the images a change touches: build and Trivy scan through the shared
-# ecleangg/.github docker-build.yml, then the smoke test and measurement gate (scripts/smoke.sh)
-# on the same build, answered from the BuildKit layer cache. Public repository: the self-hosted
-# runner groups do not serve it, so every job runs on GitHub-hosted runners.
+# Pull request check for the images a change touches: one build per image, then the Trivy scan
+# (shared ecleangg/.github trivy-image action) and the smoke test and measurement gate
+# (scripts/smoke.sh) on that same build. Public repository: the self-hosted runner groups do not
+# serve it, so every job runs on GitHub-hosted runners.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -59,37 +59,15 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Images: $(jq -r 'map(.name) | join(", ")' <<< "$images")"
 
-  build:
-    name: Build
-    needs: changes
-    if: needs.changes.outputs.any == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ${{ fromJSON(needs.changes.outputs.images) }}
-    permissions:
-      contents: read
-      packages: read
-      id-token: write # Asked for by the shared workflow (forgejo-npm, unused here).
-    uses: ecleangg/.github/.github/workflows/docker-build.yml@37ece5693f054034db136a3ddde8b866af064113 # main
-    with:
-      runs-on: ubuntu-24.04
-      name: ${{ matrix.image.name }}
-      context: images/${{ matrix.image.name }}
-      file: images/${{ matrix.image.name }}/Dockerfile
-      build-args: ${{ matrix.image.build-args }}
-      ignore-file: images/${{ matrix.image.name }}/.trivyignore # per image, so one image's exceptions never cover another
-      filters: |
-        image: *
-      heavy-slots: false
-      timeout-minutes: 90
-
-  smoke:
-    name: Smoke ${{ matrix.image.name }}
+  # One build per image: the tarball is scanned with Trivy, then loaded for the smoke test, so the
+  # scanned image is the tested image. Layer cache is read and written under the image's scope (a
+  # pull request's cache is private to it; main reads only its own).
+  image:
+    name: Image ${{ matrix.image.name }}
     needs: changes
     if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -100,30 +78,45 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: epoch
+        env:
+          NAME: ${{ matrix.image.name }}
+        run: echo "epoch=$(git log -1 --format=%ct -- "images/$NAME")" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      # Runs next to the build job: both read the default branch's layer cache (same scope), so the
-      # check takes one build's time instead of two.
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # Reproducible like the publish build: SOURCE_DATE_EPOCH and rewritten layer timestamps.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: images/${{ matrix.image.name }}
           file: images/${{ matrix.image.name }}/Dockerfile
-          build-args: ${{ matrix.image.build-args }}
+          build-args: |
+            ${{ matrix.image.build-args }}
+            SOURCE_DATE_EPOCH=${{ steps.epoch.outputs.epoch }}
           platforms: linux/amd64
-          load: true
           push: false
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar,rewrite-timestamp=true
           tags: ${{ matrix.image.name }}:ci
           cache-from: type=gha,scope=${{ matrix.image.name }}
+          cache-to: type=gha,scope=${{ matrix.image.name }},mode=max
           github-token: ""
+      - name: Scan
+        uses: ecleangg/.github/.github/actions/trivy-image@37ece5693f054034db136a3ddde8b866af064113 # main
+        with:
+          tarball: ${{ runner.temp }}/image.tar
+          title: ${{ matrix.image.name }}
+          ignore-file: images/${{ matrix.image.name }}/.trivyignore # per image, so one image's exceptions never cover another
       - name: Smoke and measure
         env:
           NAME: ${{ matrix.image.name }}
-        run: scripts/smoke.sh "$NAME" "$NAME:ci"
+        run: |
+          docker load --input "$RUNNER_TEMP/image.tar"
+          scripts/smoke.sh "$NAME" "$NAME:ci"
 
   # The one check branch protection needs: passes when every image built, scanned and passed its
   # smoke test, or when nothing image-related changed.
   ci:
     name: CI
-    needs: [changes, build, smoke]
+    needs: [changes, image]
     if: always()
     runs-on: ubuntu-slim
     timeout-minutes: 5

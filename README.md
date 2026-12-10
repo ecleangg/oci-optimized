@@ -92,8 +92,9 @@ Every image is optimized to the bone. Each PR that adds or changes an image stat
 
 ## Gate
 
-CI builds every changed image with the shared `ecleangg/.github` `docker-build.yml` (Trivy:
-HIGH/CRITICAL fail), then `scripts/smoke.sh` starts it, waits for it to answer, and measures size,
+CI builds every changed image once, scans that build with the shared `ecleangg/.github`
+`trivy-image` action (HIGH/CRITICAL fail), and loads the same build for `scripts/smoke.sh`, which
+starts it, waits for it to answer, and measures size,
 seconds to ready and idle memory against the `compare` image. The image has to be better on at least
 one of the three (`gate: report` to only report). Before production use, an image also soaks 48 h in
 `stg` (infra plan §5).
@@ -101,8 +102,12 @@ one of the three (`gate: report` to only report). Before production use, an imag
 ## Publishing
 
 `publish.yml` publishes the images a merge to `main` changed, every image weekly (bases and packages
-get their security fixes), or the ones named in a manual run. `image-publish.yml` builds, scans, runs
-the smoke test, pushes with SLSA v1 provenance and an SBOM, and signs keylessly:
+get their security fixes), or the ones named in a manual run. `image-publish.yml` builds once and
+pushes the image by digest, untagged, with SLSA v1 provenance and an SBOM; scans and smoke-tests that
+digest; only if both pass adds `<version>-r<revision>`, `<version>` and `latest` to it (a registry-side
+copy, same digest); and signs keylessly. A failed scan or smoke test leaves an untagged digest and no
+tags. Publishing builds again instead of reusing the pull request's build because `main` cannot read a
+pull request's layer cache, and a build for the registry carries attestations that a tarball cannot:
 
 ```sh
 cosign verify ghcr.io/ecleangg/<name>@<digest> \
