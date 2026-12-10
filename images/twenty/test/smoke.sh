@@ -10,7 +10,7 @@ eval "$(yq -o=shell '{"img": .}' images/twenty/image.yml)"
 upstream="${img_compare//\{version\}/$img_version}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 
-cleanup() { docker rm -f "$n-pg" "$n-kv" "$n-srv" "$n-wrk" "$n-up" > /dev/null 2>&1 || :; docker network rm "$n" > /dev/null 2>&1 || :; }
+cleanup() { docker rm -f "$n-warm" "$n-pg" "$n-kv" "$n-srv" "$n-wrk" "$n-up" > /dev/null 2>&1 || :; docker network rm "$n" > /dev/null 2>&1 || :; }
 trap cleanup EXIT
 cleanup
 docker network create "$n" > /dev/null
@@ -56,6 +56,9 @@ up() {
   http="$hp"
 }
 
+# Warm-up boot: the first start after a migration rebuilds the metadata caches in Valkey (migrate.mjs
+# flushes them), which the upstream run below would otherwise get for free. Measure both warm.
+up "$n-warm" "$ref"; docker rm -f "$n-warm" > /dev/null
 up "$n-srv" "$ref"; our_ready=$ready; our_mem=$mem
 # The frontend is served by the same process.
 curl -fsS "http://127.0.0.1:$http/" | grep -q '<div id="root"' || { echo "frontend not served" >&2; exit 1; }
@@ -79,6 +82,6 @@ up_size=$(( $(docker image inspect "$upstream" --format '{{.Size}}') / 1048576 )
   echo "| --- | --- | ---: | ---: | ---: |"
   printf '| ours | `%s` | %d | %d.%02d | %d |\n' "$ref" "$our_size" $((our_ready / 1000000)) $((our_ready % 1000000 / 10000)) "$our_mem"
   printf '| upstream | `%s` | %d | %d.%02d | %d |\n' "$upstream" "$up_size" $((up_ready / 1000000)) $((up_ready % 1000000 / 10000)) "$up_mem"
-} >> "$summary"
+} | tee -a "$summary"   # also to the log: the step summary is not readable from outside
 
 (( our_size < up_size || our_ready < up_ready || our_mem < up_mem )) || { echo "twenty is not smaller, faster or lighter than $upstream" >&2; exit 1; }
