@@ -126,6 +126,8 @@ jobs:
           FIXED: ${{ steps.findings.outputs.list }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          # The pull request body is Markdown: backticks inside single quotes are literal on purpose.
+          # shellcheck disable=SC2016
           set -euo pipefail
           branch="rebuild/$NAME"
           git config user.name "github-actions[bot]"
