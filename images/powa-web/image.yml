@@ -1,0 +1,11 @@
+description: PoWA web UI for PostgreSQL workload analysis
+source: https://github.com/powa-team/powa-web
+licence: PostgreSQL
+# renovate: datasource=pypi depName=powa-web
+version: 5.3.1
+revision: 1
+compare: powateam/powa-web:{version}
+smoke:
+  port: 8888
+  path: /
+  timeout: 60
