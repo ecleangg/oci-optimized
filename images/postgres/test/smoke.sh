@@ -32,12 +32,12 @@ q "CREATE EXTENSION pg_stat_statements; CREATE EXTENSION powa CASCADE; CREATE EX
 expect 8 "SELECT count(*) FROM pg_extension WHERE extname IN ('pg_stat_statements','powa','pg_qualstats','pg_stat_kcache','pg_wait_sampling','pg_track_settings','hypopg','vector')"
 expect 1 "SELECT '[1,2,3]'::vector <-> '[1,2,4]'::vector"
 expect bC.UTF-8 "SELECT datlocprovider::text || datlocale FROM pg_database WHERE datname = 'app'"
-expect 18 "SELECT current_setting('server_version_num')::int / 10000"
+expect 19 "SELECT current_setting('server_version_num')::int / 10000"
 # Login over TCP with the password (scram), not only the trusted socket.
 docker exec -e PGPASSWORD=smoke "$c" psql -qAt -h 127.0.0.1 -U postgres -d app -c 'SELECT 1' > /dev/null
 
 docker exec "$c" pgbackrest version
-docker exec "$c" sh -c '! test -e /usr/lib/postgresql/18/lib/llvmjit.so && ! command -v perl && ! command -v apt-get && test "$(id -u)" = 999'
+docker exec "$c" sh -c '! test -e /usr/lib/postgresql/19/lib/llvmjit.so && ! command -v perl && ! command -v apt-get && test "$(id -u)" = 999'
 
 # Restarts on its existing data directory without initdb.
 docker restart "$c" > /dev/null
