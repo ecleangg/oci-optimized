@@ -83,8 +83,7 @@ jobs:
       contents: read
       packages: write # The push to ghcr.io.
       id-token: write # cosign's keyless signature.
-    # TODO: repin to the ecleangg/.github release once it cuts them (Renovate then moves it).
-    uses: ecleangg/.github/.github/workflows/image-publish.yml@707506ce13eaec2cf39e749d64f052188608f487 # ci/image-publish
+    uses: ecleangg/.github/.github/workflows/image-publish.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
     with:
       image: ${{ needs.meta.outputs.image }}
       context: images/${{ inputs.name }}
