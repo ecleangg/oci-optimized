@@ -78,6 +78,7 @@ jobs:
       context: images/${{ matrix.image.name }}
       file: images/${{ matrix.image.name }}/Dockerfile
       build-args: ${{ matrix.image.build-args }}
+      ignore-file: images/${{ matrix.image.name }}/.trivyignore # per image, so one image's exceptions never cover another
       filters: |
         image: *
       heavy-slots: false
