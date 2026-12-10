@@ -1,7 +1,11 @@
 # Publishes one image from images/<name>/ with ecleangg/.github's image-publish.yml: one build, pushed
 # by digest untagged with SLSA v1 provenance and an SBOM; that digest is scanned and smoke-tested
-# (scripts/smoke.sh); only if both pass does it get <version>-r<revision>, <version> and latest; then a
-# keyless cosign signature. This file only reads images/<name>/image.yml (scripts/meta.sh) and passes
+# (scripts/smoke.sh); only if both pass does it get its tags; then a keyless cosign signature. Version
+# tags (<version>-r<revision>, <version>, latest) come only from a GitHub release: on a push to main
+# the `release` job makes the release `<name>/v<version>-r<revision>` when image.yml's version or
+# revision is new (notes from the pull request), and only then are the version tags added. Any other
+# run, an image change that moved neither, the weekly rebuild or a manual run, gets sha-<short> and the
+# moving `main` tag. This file only reads images/<name>/image.yml (scripts/meta.sh) and passes
 # the result on. Verify a signature with
 #   cosign verify ghcr.io/ecleangg/<name>@<digest> \
 #     --certificate-identity-regexp '^https://github\.com/ecleangg/\.github/\.github/workflows/image-publish\.yml@' \
@@ -23,6 +27,9 @@ on:
         type: number
         default: 90
     outputs:
+      released:
+        description: "true when this run published the release of the image's version and revision"
+        value: ${{ jobs.release.outputs.released }}
       digest:
         value: ${{ jobs.publish.outputs.digest }}
       image:
@@ -40,6 +47,8 @@ jobs:
     outputs:
       image: ${{ steps.meta.outputs.image }}
       tag-rules: ${{ steps.rules.outputs.rules }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
       build-args: ${{ steps.meta.outputs.build-args }}
       labels: ${{ steps.labels.outputs.labels }}
       epoch: ${{ steps.labels.outputs.epoch }}
@@ -76,9 +85,25 @@ jobs:
             echo "ECLEAN_EOF"
           } >> "$GITHUB_OUTPUT"
 
+  # A push to main that moves an image's version or revision is its release: tag
+  # <name>/v<version>-r<revision> on the merge commit, notes from the pull request. The release
+  # starts no workflow, so the publish below chains on its output. Not a push (weekly, manual): skipped.
+  release:
+    name: Release ${{ inputs.name }}
+    needs: meta
+    if: ${{ github.event_name == 'push' }}
+    permissions:
+      contents: write # The tag and the release.
+      pull-requests: read
+    uses: ecleangg/.github/.github/workflows/version.yml@fa04d53b18878be93140a91615b1b0abb4e44bd4 # ci/release-versioning
+    with:
+      tag-prefix: ${{ inputs.name }}/v
+      version: ${{ needs.meta.outputs.tag }}
+
   publish:
     name: Publish ${{ inputs.name }}
-    needs: meta
+    needs: [meta, release]
+    if: ${{ !cancelled() && needs.meta.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.release.result) }}
     permissions:
       contents: read
       packages: write # The push to ghcr.io.
@@ -89,7 +114,9 @@ jobs:
       context: images/${{ inputs.name }}
       file: images/${{ inputs.name }}/Dockerfile
       build-args: ${{ needs.meta.outputs.build-args }}
-      tags: ${{ needs.meta.outputs.tag-rules }}
+      tags-mode: ${{ needs.release.outputs.released == 'true' && 'release' || 'commit' }}
+      # The release's tags; empty on a commit run, which gets sha-<short> and `main`.
+      tags: ${{ needs.release.outputs.released == 'true' && needs.meta.outputs.tag-rules || '' }}
       labels: ${{ needs.meta.outputs.labels }}
       reproducible: true # SOURCE_DATE_EPOCH is the last commit touching the image directory.
       source-date-epoch: ${{ needs.meta.outputs.epoch }}

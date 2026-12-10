@@ -41,7 +41,9 @@ smoke:
   oneshot: false       # true: the container must exit 0
 ```
 
-Published tags: `<version>-r<revision>`, `<version>` and `latest`. Production pins the digest.
+Published tags: `<version>-r<revision>`, `<version>` and `latest`, only from the image's GitHub release
+(below). Every other merge to `main` publishes `sha-<short>` and a moving `main`. Production pins the
+digest.
 
 ## Rules for every image
 
@@ -102,11 +104,15 @@ one of the three (`gate: report` to only report). Before production use, an imag
 
 ## Publishing
 
-`publish.yml` publishes the images a merge to `main` changed, every image weekly (bases and packages
-get their security fixes), or the ones named in a manual run. `image-publish.yml` calls the org's shared
+`publish.yml` publishes the images a merge to `main` changed, every image weekly, or the ones named in a
+manual run. A merge that changes `images/<name>` and moves `version` or `revision` in its `image.yml`
+is that image's release: GitHub release and tag `<name>/v<version>-r<revision>` (one per image in the
+merge, notes from the pull request), then the version tags. A merge that moves neither, the weekly
+rebuild and a manual run publish `sha-<short>` and `main` only, so a base or package security fix
+reaches the version tags by bumping `revision`. Pull requests publish nothing. `image-publish.yml` calls the org's shared
 `ecleangg/.github` image-publish workflow, which builds once and
 pushes the image by digest, untagged, with SLSA v1 provenance and an SBOM; scans and smoke-tests that
-digest; only if both pass adds `<version>-r<revision>`, `<version>` and `latest` to it (a registry-side
+digest; only if both pass adds its tags to it (a registry-side
 copy, same digest); and signs keylessly. A failed scan or smoke test leaves an untagged digest and no
 tags. Publishing builds again instead of reusing the pull request's build because `main` cannot read a
 pull request's layer cache, and a build for the registry carries attestations that a tarball cannot:

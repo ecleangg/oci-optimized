@@ -1,8 +1,9 @@
 name: Publish
 
-# Publishes the images a push to main changed, every image weekly (base image and package security
-# fixes reach the published tags; production pins digests, so a rebuilt tag reaches it through a
-# Renovate digest update), or the images named in a manual run.
+# Publishes the images a push to main changed, every image weekly, or the images named in a manual run.
+# Version tags come only from an image's release (a merge that moves its version or revision, see
+# image-publish.yml); the weekly and manual runs and merges that move neither get sha-<short> and `main`.
+# A base or package security fix reaches the version tags by bumping the image's revision.
 on:
   push:
     branches:
@@ -61,7 +62,8 @@ jobs:
       matrix:
         name: ${{ fromJSON(needs.changes.outputs.images) }}
     permissions:
-      contents: read
+      contents: write # The image's release (tag and notes) on a push.
+      pull-requests: read
       packages: write
       id-token: write
     uses: $/.github/workflows/image-publish.yml
