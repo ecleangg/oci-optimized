@@ -81,7 +81,7 @@ COPY --from=src /packages/twenty-client-sdk/package.json packages/twenty-client-
 COPY --from=src /packages/twenty-oxlint-rules/package.json packages/twenty-oxlint-rules/
 RUN --mount=type=cache,target=/root/.yarn/berry/cache \
     node .yarn/releases/yarn-*.cjs workspaces focus --production twenty-emails twenty-shared twenty-client-sdk twenty-server \
- && find node_modules \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' -o -name '*.markdown' \) -delete \
+ && find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' -o -name '*.markdown' \) -delete \
  && for d in test tests __tests__ docs example examples .github; do rm -rf node_modules/*/$d node_modules/@*/*/$d; done \
  && rm -rf node_modules/.cache node_modules/.yarn-state.yml \
     node_modules/sentry node_modules/@lingui/format-po node_modules/@lingui/conf node_modules/cloudflare/src
