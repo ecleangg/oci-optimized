@@ -1,12 +1,10 @@
-# Builds one image from images/<name>/ once and pushes it to ghcr.io/ecleangg/<name> by digest, untagged,
-# with SLSA v1 provenance and an SBOM. That digest is scanned and smoke-tested; only if both pass does it
-# get <version>-r<revision>, <version> and latest (a vulnerable image is never tagged), and a keyless
-# cosign signature.
-#
-# The same steps as ecleangg/.github-private's docker-publish.yml, which a public repository cannot
-# call; keep the two in step. Verify a signature with
+# Publishes one image from images/<name>/ with ecleangg/.github's image-publish.yml: one build, pushed
+# by digest untagged with SLSA v1 provenance and an SBOM; that digest is scanned and smoke-tested
+# (scripts/smoke.sh); only if both pass does it get <version>-r<revision>, <version> and latest; then a
+# keyless cosign signature. This file only reads images/<name>/image.yml (scripts/meta.sh) and passes
+# the result on. Verify a signature with
 #   cosign verify ghcr.io/ecleangg/<name>@<digest> \
-#     --certificate-identity-regexp '^https://github\.com/ecleangg/oci-optimized/\.github/workflows/image-publish\.yml@' \
+#     --certificate-identity-regexp '^https://github\.com/ecleangg/\.github/\.github/workflows/image-publish\.yml@' \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 name: Image publish
 
@@ -33,20 +31,18 @@ on:
 permissions: {}
 
 jobs:
-  publish:
-    name: Publish ${{ inputs.name }}
+  meta:
+    name: Settings of ${{ inputs.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.timeout-minutes }}
-    concurrency:
-      group: image-publish-${{ inputs.name }}
-      queue: max
+    timeout-minutes: 5
     permissions:
       contents: read
-      packages: write # The push to ghcr.io.
-      id-token: write # cosign's keyless signature.
     outputs:
-      digest: ${{ steps.push.outputs.digest }}
       image: ${{ steps.meta.outputs.image }}
+      tag-rules: ${{ steps.rules.outputs.rules }}
+      build-args: ${{ steps.meta.outputs.build-args }}
+      labels: ${{ steps.labels.outputs.labels }}
+      epoch: ${{ steps.labels.outputs.epoch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,105 +50,54 @@ jobs:
       - id: meta
         env:
           NAME: ${{ inputs.name }}
+        run: scripts/meta.sh "$NAME"
+      - id: rules
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
-          scripts/meta.sh "$NAME"
+          {
+            echo "rules<<ECLEAN_EOF"
+            while IFS= read -r t; do [ -n "$t" ] && echo "type=raw,value=${t##*:}"; done <<< "$TAGS"
+            echo "ECLEAN_EOF"
+          } >> "$GITHUB_OUTPUT"
+      - id: labels
+        env:
+          NAME: ${{ inputs.name }}
+        run: |
           epoch="$(git log -1 --format=%ct -- "images/$NAME")"
           {
             echo "epoch=$epoch"
             echo "labels<<ECLEAN_EOF"
-            echo "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
             echo "org.opencontainers.image.url=https://github.com/$GITHUB_REPOSITORY/tree/main/images/$NAME"
-            echo "org.opencontainers.image.revision=$GITHUB_SHA"
-            echo "org.opencontainers.image.created=$(date -u -d "@$epoch" +%FT%TZ)"
             echo "org.opencontainers.image.title=$NAME"
             echo "org.opencontainers.image.licenses=$(yq -r '.licence // ""' "images/$NAME/image.yml")"
             echo "org.opencontainers.image.description=$(yq -r '.description // ""' "images/$NAME/image.yml")"
             echo "io.eclean.upstream.source=$(yq -r '.source // ""' "images/$NAME/image.yml")"
             echo "ECLEAN_EOF"
           } >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      # One build. It is pushed by digest, untagged, with SLSA v1 provenance and an SBOM; the scan and
-      # the smoke test then run on that very digest, and only a passing digest gets its tags.
-      # (A docker or OCI tarball cannot carry the attestations: the docker exporter rejects an image
-      # index, and Trivy does not read an OCI archive, so the registry copy is the scanned artifact.)
-      # Reproducible: SOURCE_DATE_EPOCH is the last commit touching the image directory, and layer
-      # timestamps are rewritten to it, so a rebuild with unchanged inputs gives the same digest.
-      - name: Build and push by digest
-        id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: images/${{ inputs.name }}
-          file: images/${{ inputs.name }}/Dockerfile
-          build-args: |
-            ${{ steps.meta.outputs.build-args }}
-            SOURCE_DATE_EPOCH=${{ steps.meta.outputs.epoch }}
-          platforms: ${{ steps.meta.outputs.platforms }}
-          # Base images are digest-pinned; pull anyway so a moved tag without a digest is noticed.
-          pull: true
-          push: false
-          # No `tags`: they would turn this into a tagged push, which push-by-digest rejects.
-          outputs: type=image,name=${{ steps.meta.outputs.image }},push-by-digest=true,name-canonical=true,push=true,unpack=false,compression=${{ inputs.layer-compression }},force-compression=true,oci-mediatypes=true,rewrite-timestamp=true
-          provenance: mode=max,version=v1
-          sbom: generator=docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
-          cache-from: type=gha,scope=${{ inputs.name }}
-          cache-to: type=gha,scope=${{ inputs.name }},mode=max
-          labels: ${{ steps.meta.outputs.labels }}
-          github-token: ""
-      # The digest is the image index the attestations are part of; make sure it resolves and has them.
-      - name: Check the pushed digest
-        env:
-          IMAGE: ${{ steps.meta.outputs.image }}
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .Provenance}}' | jq -e 'length > 0' > /dev/null
-          docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .SBOM}}' | jq -e 'length > 0' > /dev/null
-      - name: Scan image
-        uses: ecleangg/.github/.github/actions/trivy-image@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
-        with:
-          image: ${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}
-          registry-username: ${{ github.actor }}
-          registry-password: ${{ github.token }}
-          ignore-file: images/${{ inputs.name }}/.trivyignore
-          title: ${{ inputs.name }}
-      - name: Smoke
-        env:
-          NAME: ${{ inputs.name }}
-          REF: ${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}
-        run: |
-          docker pull --quiet "$REF" > /dev/null
-          scripts/smoke.sh "$NAME" "$REF"
-      # Scan and smoke passed: point the tags at the digest (a registry-side copy of the index, so the
-      # digest and its attestations stay as built). On a failure above nothing is tagged and the
-      # untagged digest is left for the package-prune workflow.
-      - name: Tag
-        env:
-          IMAGE: ${{ steps.meta.outputs.image }}
-          DIGEST: ${{ steps.push.outputs.digest }}
-          TAGS: ${{ steps.meta.outputs.tags }}
-        run: |
-          args=()
-          while IFS= read -r t; do [ -n "$t" ] && args+=(--tag "$t"); done <<< "$TAGS"
-          docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"
-          docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Provenance}}' | jq -e 'length > 0' > /dev/null
-          [ "$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{.Manifest.Digest}}')" = "$DIGEST" ]
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Sign
-        env:
-          IMAGE: ${{ steps.meta.outputs.image }}
-          DIGEST: ${{ steps.push.outputs.digest }}
-          TAG: ${{ steps.meta.outputs.tag }}
-        run: |
-          cosign sign --yes "$IMAGE@$DIGEST"
-          cosign verify "$IMAGE@$DIGEST" \
-            --certificate-identity-regexp '^https://github\.com/ecleangg/oci-optimized/\.github/workflows/image-publish\.yml@' \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
-          {
-            echo "### Published"
-            echo
-            echo "\`$IMAGE:$TAG\` = \`$IMAGE@$DIGEST\`, signed keylessly by image-publish.yml; SLSA v1 provenance and an SBOM are attached."
-          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish ${{ inputs.name }}
+    needs: meta
+    permissions:
+      contents: read
+      packages: write # The push to ghcr.io.
+      id-token: write # cosign's keyless signature.
+    # TODO: repin to the ecleangg/.github release once it cuts them (Renovate then moves it).
+    uses: ecleangg/.github/.github/workflows/image-publish.yml@707506ce13eaec2cf39e749d64f052188608f487 # ci/image-publish
+    with:
+      image: ${{ needs.meta.outputs.image }}
+      context: images/${{ inputs.name }}
+      file: images/${{ inputs.name }}/Dockerfile
+      build-args: ${{ needs.meta.outputs.build-args }}
+      tags: ${{ needs.meta.outputs.tag-rules }}
+      labels: ${{ needs.meta.outputs.labels }}
+      reproducible: true # SOURCE_DATE_EPOCH is the last commit touching the image directory.
+      source-date-epoch: ${{ needs.meta.outputs.epoch }}
+      layer-compression: ${{ inputs.layer-compression }}
+      cache-scope: ${{ inputs.name }}
+      ignore-file: images/${{ inputs.name }}/.trivyignore
+      smoke: scripts/smoke.sh "${{ inputs.name }}" "$IMAGE_REF"
+      concurrency-group: image-publish-${{ inputs.name }}
+      heavy-slots: false
+      timeout-minutes: ${{ inputs.timeout-minutes }}
