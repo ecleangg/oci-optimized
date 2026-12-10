@@ -65,6 +65,26 @@ Published tags: `<version>-r<revision>`, `<version>` and `latest`. Production pi
 - **Reproducible:** `SOURCE_DATE_EPOCH` is passed in and layer timestamps are rewritten.
 - **Bun builds** keep a working Node fallback stage (`--target node`) selectable in production.
 
+## Optimization checklist
+
+Every image is optimized to the bone. Each PR that adds or changes an image states how it meets these:
+
+1. **Contents:** the smallest viable base (scratch, then distroless static, distroless cc/base, then
+   Alpine/slim), holding only what the app executes or reads. Audit the filesystem (`docker export`,
+   dive) and drop docs, man pages, locales, headers, static libraries, pkgconfig, caches, tests,
+   source maps, type declarations, dev dependencies, other-platform native modules and any library
+   outside the binary's `ldd` closure.
+2. **Speed:** release builds with LTO, a better allocator where it helps (mimalloc, jemalloc),
+   precompiled bytecode / opcache / CDS archives, and no work at start-up that the build can do.
+3. **Memory:** low idle defaults (worker counts, thread pools, GC and heap flags, malloc arenas),
+   documented where they are set.
+4. **Surface:** non-root numeric uid; no shell, package manager, curl or setuid binaries unless a
+   comment says why the app needs them.
+5. **Build files:** few layers, cache mounts, digest-pinned bases, nothing redundant; scripts
+   shellcheck-clean and fork-free in loops.
+6. **Measured:** size, seconds to ready and idle memory against upstream (the smoke summary). A
+   metric worse than upstream is fixed or explained in the PR.
+
 ## Gate
 
 CI builds every changed image with the shared `ecleangg/.github` `docker-build.yml` (Trivy:
