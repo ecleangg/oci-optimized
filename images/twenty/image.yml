@@ -1,0 +1,8 @@
+description: Twenty CRM server and worker (one image), pruned, no shell, one-shot migrations
+source: https://github.com/twentyhq/twenty
+licence: AGPL-3.0-only
+# renovate: datasource=github-releases depName=twentyhq/twenty extractVersion=^twenty/v(?<version>.+)$
+version: 2.70.0
+revision: 1
+compare: twentycrm/twenty:v{version}
+compare-port: 3000
