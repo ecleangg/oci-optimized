@@ -1,15 +1,17 @@
-# @temporalio/core-bridge 1.15.0 (Temporal worker, pinned by upstream's nestjs-temporal-core; 1.28 is a 13-minor jump) embeds
-# these Rust crates. The worker only dials our own Temporal server over gRPC; it opens no QUIC listener, parses no CRLs and
-# extracts no zip archives, so none of the advisories is reachable.
+# @temporalio/core-bridge 1.15.0 (pinned by upstream's nestjs-temporal-core; 1.28 is a 13-minor jump) embeds the Rust crates below. The worker only dials our own Temporal server over gRPC: no QUIC listener, no CRL parsing, no zip extraction, so none is reachable.
+# zip: archive extraction, never used by the worker
 CVE-2026-115905
+# zip: archive extraction, never used by the worker
 CVE-2026-115909
+# quinn-proto: the worker opens no QUIC endpoint
 CVE-2026-31812
+# quinn-proto: the worker opens no QUIC endpoint
 GHSA-4w2j-m93h-cj5j
+# rustls-webpki: CRLs are never parsed against our own Temporal server
 GHSA-82j2-j2ch-gfr8
-
-# graphql-scalars 1.25.0 comes from @copilotkit/runtime (fix is a 2.x major); the PhoneNumber scalar ReDoS needs that scalar in a schema, which Postiz does not use.
+# graphql-scalars 1.25.0 comes from @copilotkit/runtime (fix is a 2.x major); the PhoneNumber scalar ReDoS needs that scalar in a schema, which Postiz does not use
 CVE-2026-115887
-
-# effect and deepmerge-ts come only from @prisma/config, which only the Prisma CLI loads (the one-shot migration job reading our own prisma config, never user input); not on the API's request path.
+# effect comes only from @prisma/config, loaded by the Prisma CLI in the one-shot migration job, not on the API's request path
 CVE-2026-121707
+# deepmerge-ts comes only from @prisma/config, loaded by the Prisma CLI in the one-shot migration job, not on the API's request path
 CVE-2026-40345
