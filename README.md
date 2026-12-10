@@ -56,6 +56,12 @@ Published tags: `<version>-r<revision>`, `<version>` and `latest`. Production pi
   [`env-exec`](images/env-exec): `COPY --from=ghcr.io/ecleangg/env-exec:<tag>@<digest> /env-exec /env-exec`
   and `ENTRYPOINT ["/env-exec", "<app>"]`. It reads `ENV_EXEC_FILE` (default `/run/secrets/app.env`).
 - **Health:** checked from outside (HAProxy, the deploy role); no `HEALTHCHECK` needed.
+- **Lean build files:** builder stages on `--platform=$BUILDPLATFORM` cross-compiling where the
+  toolchain can; `RUN --mount=type=cache` for package and compiler caches; no package index or
+  docs left in any stage that is copied from; one `COPY` per final artifact. Scripts avoid forks in
+  loops (one `yq -o=shell` read per file, `$EPOCHREALTIME` for timing). Microarchitecture levels
+  (`GOAMD64=v3`, `-march=x86-64-v3`) only for compute-heavy images, and only when the smoke test
+  proves the runner executes them.
 - **Reproducible:** `SOURCE_DATE_EPOCH` is passed in and layer timestamps are rewritten.
 - **Bun builds** keep a working Node fallback stage (`--target node`) selectable in production.
 
