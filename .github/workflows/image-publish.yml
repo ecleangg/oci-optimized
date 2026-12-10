@@ -95,7 +95,7 @@ jobs:
     permissions:
       contents: write # The tag and the release.
       pull-requests: read
-    uses: ecleangg/.github/.github/workflows/version.yml@fa04d53b18878be93140a91615b1b0abb4e44bd4 # ci/release-versioning
+    uses: ecleangg/.github/.github/workflows/version.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
     with:
       tag-prefix: ${{ inputs.name }}/v
       version: ${{ needs.meta.outputs.tag }}
