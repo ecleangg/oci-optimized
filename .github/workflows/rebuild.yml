@@ -1,0 +1,161 @@
+name: Rebuild
+
+# Weekly, after Renovate's Monday run: for each image, opens (or updates) one pull request that bumps
+# `revision` in image.yml when a rebuild would change what is published, so a base-image or package fix
+# reaches the version tags through the image's release (version tags come only from a release).
+# A rebuild is due when
+#   - the base images pinned in the Dockerfile (FROM lines) differ from those of the image's last
+#     release, or
+#   - the Trivy scan of the released image (ghcr.io/ecleangg/<name>:<version>-r<revision>) lists HIGH or
+#     CRITICAL findings that have a fixed version, which a rebuild picks up.
+# The pull request is `fix(<name>): rebuild for base/security updates`, lists the findings, and
+# is merged when CI on its branch is green (auto-merge if a ruleset wants more). Merging it makes the release `<name>/v<version>-r<n>` (publish.yml).
+#
+# Only the workflow token is used. A pull request or push made with it starts no workflow, with one
+# exception: workflow_dispatch. So this job dispatches ci.yml on the branch; its check runs attach to the
+# branch head and count for the pull request under the same job names. The merge of that pull request
+# starts no push workflow either; publish.yml's catch-up schedule releases it within hours.
+on:
+  schedule:
+    - cron: "23 2 * * 2" # Weekly, Tuesday 02:23 UTC, after Monday's Renovate run
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "Comma-separated image names, or all"
+        type: string
+        default: all
+
+permissions: {}
+
+jobs:
+  list:
+    name: Images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        env:
+          WANTED: ${{ inputs.images || 'all' }}
+        run: echo "images=$(scripts/images.sh "$WANTED")" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Rebuild ${{ matrix.name }}
+    needs: list
+    if: needs.list.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        name: ${{ fromJSON(needs.list.outputs.images) }}
+    permissions:
+      contents: write # The rebuild branch.
+      pull-requests: write # The pull request and its auto-merge.
+      packages: read # The released image, for the scan.
+      actions: write # The CI dispatch on the branch.
+    concurrency:
+      group: rebuild-${{ matrix.name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # The token stays for the push of the rebuild branch.
+          persist-credentials: true
+      - id: due
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          tag="$(scripts/meta.sh "$NAME" tag)"
+          release="$NAME/v$tag"
+          if ! git rev-parse -q --verify "refs/tags/$release" > /dev/null; then
+            echo "$release is not released yet; the catch-up publish makes it."
+            echo "due=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # The base images, as the Dockerfile pins them now and at the release.
+          bases() { grep -E '^FROM ' | sed -E 's/ +AS +[^ ]+$//' | sort -u; }
+          now="$(bases < "images/$NAME/Dockerfile")"
+          then_="$(git show "refs/tags/$release:images/$NAME/Dockerfile" | bases)"
+          if [ "$now" != "$then_" ]; then
+            echo "base=true" >> "$GITHUB_OUTPUT"
+            { echo "base-diff<<ECLEAN_EOF"; diff <(echo "$then_") <(echo "$now") | grep -E '^[<>]' || true; echo "ECLEAN_EOF"; } >> "$GITHUB_OUTPUT"
+          else
+            echo "base=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "due=true" >> "$GITHUB_OUTPUT"
+      - id: scan
+        if: steps.due.outputs.due == 'true'
+        uses: ecleangg/.github/.github/actions/trivy-image@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
+        with:
+          image: ghcr.io/ecleangg/${{ matrix.name }}:${{ steps.due.outputs.tag }}
+          ignore-file: images/${{ matrix.name }}/.trivyignore
+          fail: "false"
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ github.token }}
+          title: Released ${{ matrix.name }}:${{ steps.due.outputs.tag }}
+      - id: findings
+        if: steps.due.outputs.due == 'true'
+        env:
+          REPORT: ${{ steps.scan.outputs.report-file }}
+          BASE: ${{ steps.due.outputs.base }}
+        run: |
+          set -euo pipefail
+          # HIGH and CRITICAL with a fixed version, one line each.
+          list="$(jq -r '[.Results[]? | .Vulnerabilities[]? | select(.FixedVersion != null and .FixedVersion != "")
+                  | "- \(.VulnerabilityID) (\(.Severity)): \(.PkgName) \(.InstalledVersion) -> \(.FixedVersion)"] | unique | .[]' "$REPORT" 2> /dev/null || true)"
+          if [ -z "$list" ] && [ "$BASE" != true ]; then echo "Nothing a rebuild would change."; echo "needed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "needed=true" >> "$GITHUB_OUTPUT"
+          { echo "list<<ECLEAN_EOF"; echo "$list"; echo "ECLEAN_EOF"; } >> "$GITHUB_OUTPUT"
+      - name: Open or update the pull request
+        if: steps.findings.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ matrix.name }}
+          TAG: ${{ steps.due.outputs.tag }}
+          BASE_DIFF: ${{ steps.due.outputs.base-diff }}
+          FIXED: ${{ steps.findings.outputs.list }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          branch="rebuild/$NAME"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B "$branch" "origin/$DEFAULT_BRANCH"
+          file="images/$NAME/image.yml"
+          current="$(scripts/meta.sh "$NAME" revision)"
+          next=$((current + 1))
+          # Only the revision line changes, so the file's comments stay as they are.
+          sed -i -E "s/^revision: +$current\b/revision: $next/" "$file"
+          [ "$(scripts/meta.sh "$NAME" revision)" = "$next" ] || { echo "::error::could not bump revision in $file"; exit 1; }
+          title="fix($NAME): rebuild for base/security updates"
+          git commit -q -am "$title"
+          git push -q --force origin "HEAD:refs/heads/$branch"
+          {
+            echo "Rebuild of \`$NAME\` (released as \`$TAG\`): \`revision\` $current -> $next. Merging releases \`$NAME/v${TAG%-r*}-r$next\` and publishes its version tags."
+            if [ -n "$BASE_DIFF" ]; then printf "\nBase images that changed since the release:\n\n\`\`\`\n%s\n\`\`\`\n" "$BASE_DIFF"; fi
+            if [ -n "$FIXED" ]; then printf '\nFindings in the released image that have a fixed version (HIGH and CRITICAL):\n\n%s\n' "$FIXED"; fi
+            printf '\nOpened by the weekly rebuild. The checks run from a dispatch of CI on this branch.\n'
+          } > "$RUNNER_TEMP/body.md"
+          number="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else gh pr create --head "$branch" --base "$DEFAULT_BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"; fi
+          # The pull request starts no CI (opened with the workflow token): dispatch it on the branch.
+          gh workflow run ci.yml --ref "$branch" -f images="$NAME"
+          sleep 20
+          run="$(gh run list --workflow ci.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+          # Merge when that run is green; a ruleset that wants more than that keeps auto-merge waiting.
+          if gh run watch "$run" --interval 60 --exit-status > /dev/null; then
+            gh pr merge "$branch" --squash || gh pr merge "$branch" --auto --squash
+          else
+            echo "::warning::CI on $branch failed; the pull request stays open for review"
+          fi

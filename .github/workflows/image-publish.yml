@@ -28,7 +28,7 @@ on:
         default: 90
     outputs:
       released:
-        description: "true when this run published the release of the image's version and revision"
+        description: "true when this run made the release of the image's version and revision"
         value: ${{ jobs.release.outputs.released }}
       digest:
         value: ${{ jobs.publish.outputs.digest }}
@@ -87,11 +87,12 @@ jobs:
 
   # A push to main that moves an image's version or revision is its release: tag
   # <name>/v<version>-r<revision> on the merge commit, notes from the pull request. The release
-  # starts no workflow, so the publish below chains on its output. Not a push (weekly, manual): skipped.
+  # starts no workflow, so the publish below chains on its output. The release stays a draft until the
+  # image is published and signed. Not for a pull request.
   release:
     name: Release ${{ inputs.name }}
     needs: meta
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name != 'pull_request' }}
     permissions:
       contents: write # The tag and the release.
       pull-requests: read
@@ -99,6 +100,7 @@ jobs:
     with:
       tag-prefix: ${{ inputs.name }}/v
       version: ${{ needs.meta.outputs.tag }}
+      draft: true # Published below, only once the image is.
 
   publish:
     name: Publish ${{ inputs.name }}
@@ -127,3 +129,16 @@ jobs:
       concurrency-group: image-publish-${{ inputs.name }}
       heavy-slots: false
       timeout-minutes: ${{ inputs.timeout-minutes }}
+
+  # An immutable release takes no asset after it is published and nothing here attaches one, but the
+  # draft is published only once the image is: a failed publish leaves the draft and the tag for a rerun.
+  release-publish:
+    name: Publish release ${{ inputs.name }}
+    needs: [release, publish]
+    if: ${{ !cancelled() && needs.release.outputs.draft == 'true' && needs.publish.result == 'success' }}
+    permissions:
+      contents: write
+    uses: ecleangg/.github/.github/workflows/version-publish.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
+    with:
+      release-id: ${{ needs.release.outputs.release-id }}
+      latest: false
