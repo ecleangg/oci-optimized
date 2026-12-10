@@ -15,7 +15,7 @@ PoWA web UI 5.3.2 on musl Python 3.15 (https://github.com/powa-team/powa-web). C
 
 - Port 8888. `/` answers 302 and `/login/` 403 until you log in, so check for a 2xx or 3xx on `/`.
 - Mount your own config and pass `--config=<file>` as with upstream. The file is read as Python.
-- Set `POWA_COOKIE_SECRET` if sessions must survive restarts or you run several replicas (only applies to the default config).
+- Set `POWA_COOKIE_SECRET` if sessions must survive restarts (only applies to the default config).
 - There is no shell, so `docker exec ... sh` does not work.
 
 ## Security exceptions
