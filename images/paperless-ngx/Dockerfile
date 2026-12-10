@@ -37,9 +37,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
       --no-emit-package huggingface-hub --no-emit-package hf-xet --no-emit-package sympy --no-emit-package mpmath \
       --no-emit-package networkx --no-emit-package kernels --no-emit-package pytest --no-emit-package pytest-asyncio \
       --no-emit-package iniconfig \
- && uv venv -q /opt/venv && uv pip install -q --no-deps --python /opt/venv/bin/python -r /tmp/requirements.txt \
- # setuptools is not needed at run time; Trivy reports setuptools 70.3.0 (HIGH) in the venv.
- && uv pip uninstall -q --python /opt/venv/bin/python setuptools
+ && uv venv -q /opt/venv && uv pip install -q --no-deps --python /opt/venv/bin/python -r /tmp/requirements.txt
 
 COPY --from=src /src ./
 COPY --from=frontend /src/src/documents/static/frontend/ ./documents/static/frontend/
@@ -47,9 +45,10 @@ COPY --from=frontend /src/src/documents/static/frontend/ ./documents/static/fron
 RUN find documents/static/frontend -mindepth 1 -maxdepth 1 -type d ! -name en-US ! -name sv-SE -exec rm -rf {} + \
  && export PAPERLESS_SECRET_KEY=build-time-dummy && python manage.py collectstatic --clear --no-input -v0 \
  && python manage.py compilemessages -v0 \
- # Tests, sources of compiled catalogues and the collected frontend source are not needed at run time.
+ # Tests, sources of compiled catalogues and the collected frontend source are not needed at run time. Nor are the
+ # SBOMs inside wheels' dist-info: Trivy reads their build-environment setuptools 70.3.0 as an installed package.
  && rm -rf documents/static paperless_testing conftest.py documents/tests */tests locale/*/LC_MESSAGES/*.po \
- && find /opt/venv -type d -name tests -prune -exec rm -rf {} + \
+ && find /opt/venv -type d \( -name tests -o -name sboms \) -prune -exec rm -rf {} + \
  && python -m compileall -q -j0 --invalidation-mode unchecked-hash /opt/venv/lib /usr/src/paperless/src \
  && find /opt/venv /usr/src/paperless -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 
