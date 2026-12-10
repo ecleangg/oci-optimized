@@ -9,8 +9,7 @@ ARG VERSION
 ENV CARGO_HOME=/cargo OPENSSL_STATIC=1 OPENSSL_NO_VENDOR=1 \
     RUSTFLAGS="-C force-frame-pointers=yes" \
     VW_VERSION=${VERSION}
-RUN --mount=type=cache,target=/var/cache/apk \
-    apk add musl-dev openssl-dev openssl-libs-static pkgconf
+RUN apk add --no-cache musl-dev openssl-dev openssl-libs-static pkgconf
 ADD https://github.com/dani-garcia/vaultwarden.git#${VERSION} /src
 WORKDIR /src
 # Upstream's release profile: opt-level 3, fat LTO, one codegen unit, debuginfo stripped but symbols
