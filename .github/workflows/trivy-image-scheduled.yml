@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   images:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
@@ -42,6 +42,6 @@ jobs:
       id-token: write # Asked for by the shared workflow (OpenBao login for Forgejo images, unused here).
     uses: ecleangg/.github/.github/workflows/trivy-image-scheduled.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
     with:
-      runs-on: ubuntu-24.04
+      runs-on: ubuntu-slim
       image: ghcr.io/ecleangg/${{ matrix.name }}:latest
       ignore-file: images/${{ matrix.name }}/.trivyignore
