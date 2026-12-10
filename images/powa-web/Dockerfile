@@ -2,10 +2,10 @@
 # powa-web on musl Python. psycopg2 is built against libpq here, so libpq shares libssl/libcrypto
 # with Python's ssl module instead of psycopg2-binary bundling its own copies. The final image is a
 # bare rootfs: no shell, no apk, no pip.
-FROM python:3.13-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5 AS build
+FROM python:3.15-alpine@sha256:bbd1ee7fbacaa4773bb3043ab007801c98685f4b0098083e75e85b5a155e49cb AS build
 ARG VERSION
 # renovate: datasource=pypi depName=psycopg2
-ARG PSYCOPG2=2.9.11
+ARG PSYCOPG2=2.9.13
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore
 RUN --mount=type=cache,target=/etc/apk/cache \
     apk add build-base libpq-dev
@@ -18,14 +18,14 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 WORKDIR /rootfs
 RUN set -eux; \
     mkdir -p usr/local/bin usr/local/lib usr/lib lib etc; \
-    cp -a /usr/local/bin/python3.13 /usr/local/bin/powa-web usr/local/bin/; \
-    ln -s python3.13 usr/local/bin/python3; \
-    cp -a /usr/local/lib/libpython3.13.so.1.0 /usr/local/lib/python3.13 usr/local/lib/; \
+    cp -a /usr/local/bin/python3.15 /usr/local/bin/powa-web usr/local/bin/; \
+    ln -s python3.15 usr/local/bin/python3; \
+    cp -a /usr/local/lib/libpython3.15.so.1.0 /usr/local/lib/python3.15 usr/local/lib/; \
     cp -a /lib/ld-musl-*.so.1 lib/; \
     cp -a /usr/lib/libz.so.1* usr/lib/; \
     cp -a /usr/lib/libpq.so.5* /usr/lib/libssl.so.3 /usr/lib/libcrypto.so.3 usr/lib/; \
-    cd usr/local/lib/python3.13; \
-    rm -rf ensurepip idlelib tkinter turtledemo turtle.py test pydoc_data lib2to3 config-3.13* \
+    cd usr/local/lib/python3.15; \
+    rm -rf ensurepip idlelib tkinter turtledemo turtle.py test pydoc_data lib2to3 config-3.15* \
            site-packages/pip* site-packages/setuptools* site-packages/wheel* \
            site-packages/pkg_resources site-packages/_distutils_hack site-packages/distutils-precedence.pth \
            lib-dynload/_tkinter* lib-dynload/_curses* lib-dynload/_gdbm* lib-dynload/_dbm* \
