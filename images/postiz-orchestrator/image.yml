@@ -1,0 +1,14 @@
+description: Postiz orchestrator (Temporal worker and cron) on Node, Prisma on the pg driver adapter. Workflow bundle built at image build, not at every start
+source: https://github.com/gitroomhq/postiz-app
+licence: AGPL-3.0-only
+# renovate: datasource=github-releases depName=gitroomhq/postiz-app extractVersion=^v(?<version>.+)$
+version: 2.26.2        # production runs 2.26.0; 2.26.1 and 2.26.2 are patch releases
+revision: 1
+# Upstream is one container (pm2 + nginx + backend + frontend + orchestrator); there is no like-for-like
+# image, so the gate only reports. Bun is not an option: the Temporal worker runs workflows in `vm`
+# contexts and loads a native core-bridge.
+compare: ghcr.io/gitroomhq/postiz-app:v{version}
+compare-port: 5000
+gate: report
+platforms: [linux/amd64]
+# test/smoke.sh replaces the generic smoke test: the orchestrator needs Postgres, Valkey and Temporal.
