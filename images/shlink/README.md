@@ -11,7 +11,7 @@
 - **opcache enabled** for the RoadRunner workers (`validate_timestamps=0`, 24M, JIT off). Why: JIT costs memory and gains little on a redirect service. Because timestamps are not validated, code changes need a new image, not a file edit. The installer step runs without opcache. No preloading (Shlink ships no preload file).
 - **Entrypoint** is a copy of upstream's flow: `shlink-installer init` (migrations, optional initial API key, optional GeoLite download), then `rr serve`. It reads the `_FILE` variants through Shlink.
 - **busybox stays** because the entrypoint is a shell script. There is no curl; `wget` is available from busybox.
-- **uid/gid 1001**, port 8080. Default web and task workers are 2 and 1 in the smoke test; set `WEB_WORKER_NUM` and `TASK_WORKER_NUM` to change them.
+- **uid/gid 1001**, port 8080. Worker counts are set with `WEB_WORKER_NUM` and `TASK_WORKER_NUM`.
 - **linux/amd64 only.**
 
 ## Using it
@@ -26,4 +26,4 @@ None (no `.trivyignore`).
 
 ## Not determined
 
-The PostgreSQL path was not exercised locally (per the PR); only SQLite was. Default worker counts were not shown outside the smoke env.
+The PostgreSQL path was not exercised locally (per the PR); only SQLite was.
