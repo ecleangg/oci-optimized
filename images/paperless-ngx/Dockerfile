@@ -37,7 +37,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
       --no-emit-package huggingface-hub --no-emit-package hf-xet --no-emit-package sympy --no-emit-package mpmath \
       --no-emit-package networkx --no-emit-package kernels --no-emit-package pytest --no-emit-package pytest-asyncio \
       --no-emit-package iniconfig \
- && uv venv -q /opt/venv && uv pip install -q --no-deps --python /opt/venv/bin/python -r /tmp/requirements.txt
+ && uv venv -q /opt/venv && uv pip install -q --no-deps --python /opt/venv/bin/python -r /tmp/requirements.txt \
+ # setuptools is not needed at run time; Trivy reports setuptools 70.3.0 (HIGH) in the venv.
+ && uv pip uninstall -q --python /opt/venv/bin/python setuptools
 
 COPY --from=src /src ./
 COPY --from=frontend /src/src/documents/static/frontend/ ./documents/static/frontend/
@@ -87,7 +89,6 @@ RUN python -m compileall -q --invalidation-mode unchecked-hash /opt/start.py \
 ENV PATH=/opt/venv/bin:$PATH VIRTUAL_ENV=/opt/venv HOME=/tmp XDG_CACHE_HOME=/tmp/.cache \
     PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PNGX_CONTAINERIZED=1 \
     PYTHONWARNINGS="ignore:::django.http.response:517" PAPERLESS_STATICDIR=/usr/src/paperless/static
-RUN find / -xdev \( -iname '*setuptools*' -o -name PKG-INFO \) -not -path '/proc/*' | head -30; grep -rl -E '^Version: 70\.3\.0' --include=METADATA --include=PKG-INFO / 2>/dev/null | head
 USER 1000:1000
 WORKDIR /usr/src/paperless/src
 VOLUME ["/usr/src/paperless/data", "/usr/src/paperless/media", "/usr/src/paperless/consume", "/usr/src/paperless/export"]
