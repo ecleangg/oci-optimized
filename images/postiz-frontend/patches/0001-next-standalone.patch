@@ -1,0 +1,50 @@
+Why: the production server is Next's standalone output (server.js plus a traced node_modules) instead of
+the whole workspace. outputFileTracingRoot is the monorepo root so the layout is apps/frontend/server.js.
+Browser/server source maps are dropped (Sentry upload is off: no auth token in the image).
+
+diff --git a/apps/frontend/next.config.js b/apps/frontend/next.config.js
+index d3db394..723fe82 100644
+--- a/apps/frontend/next.config.js
++++ b/apps/frontend/next.config.js
+@@ -1,8 +1,12 @@
+ // @ts-check
++import { fileURLToPath } from 'node:url';
+ import { withSentryConfig } from '@sentry/nextjs';
+ 
+ /** @type {import('next').NextConfig} */
+ const nextConfig = {
++  output: 'standalone',
++  // the monorepo root, so the standalone server and its traced node_modules keep their layout
++  outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
+   experimental: {
+     proxyTimeout: 90_000,
+   },
+@@ -21,18 +25,8 @@ const nextConfig = {
+     ];
+   },
+   reactStrictMode: false,
+-  // Enable production sourcemaps for Sentry
+-  productionBrowserSourceMaps: true,
++  productionBrowserSourceMaps: false,
+ 
+-  // Custom webpack config to ensure sourcemaps are generated properly
+-  webpack: (config, { buildId, dev, isServer, defaultLoaders }) => {
+-    // Enable sourcemaps for both client and server in production
+-    if (!dev) {
+-      config.devtool = isServer ? 'source-map' : 'hidden-source-map';
+-    }
+-
+-    return config;
+-  },
+   async redirects() {
+     return [
+       {
+@@ -63,7 +57,7 @@ export default withSentryConfig(nextConfig, {
+ 
+   // Sourcemap configuration optimized for monorepo
+   sourcemaps: {
+-    disable: false,
++    disable: true,
+     // More comprehensive asset patterns for monorepo
+     assets: [
+       '.next/static/**/*.js',

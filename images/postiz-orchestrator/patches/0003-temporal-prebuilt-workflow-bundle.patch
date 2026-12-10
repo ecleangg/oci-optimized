@@ -1,0 +1,33 @@
+Why: the worker bundles its workflows with webpack at every start (seconds of CPU, a few hundred MB).
+TEMPORAL_WORKFLOW_BUNDLE points at a bundle built once at image build time (bundleWorkflowCode).
+Unset, the original workflowsPath behaviour is unchanged.
+
+diff --git a/libraries/nestjs-libraries/src/temporal/temporal.module.ts b/libraries/nestjs-libraries/src/temporal/temporal.module.ts
+index 74a98f3..621625d 100644
+--- a/libraries/nestjs-libraries/src/temporal/temporal.module.ts
++++ b/libraries/nestjs-libraries/src/temporal/temporal.module.ts
+@@ -1,3 +1,4 @@
++import { readFileSync } from 'node:fs';
+ import { TemporalModule } from 'nestjs-temporal-core';
+ import { socialIntegrationList } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+ import { emailQueues } from '@gitroom/nestjs-libraries/temporal/email.queues';
+@@ -66,7 +67,18 @@ export const getTemporalModule = (
+                 // workflow thread + V8 isolate, sticky cache) on them.
+                 return {
+                   taskQueue,
+-                  ...(taskQueue === 'main' ? { workflowsPath: path! } : {}),
++                  ...(taskQueue === 'main'
++                    ? process.env.TEMPORAL_WORKFLOW_BUNDLE
++                      ? {
++                          workflowBundle: {
++                            code: readFileSync(
++                              process.env.TEMPORAL_WORKFLOW_BUNDLE,
++                              'utf8'
++                            ),
++                          },
++                        }
++                      : { workflowsPath: path! }
++                    : {}),
+                   activityClasses: activityClasses!,
+                   autoStart: true,
+                   workerOptions: {

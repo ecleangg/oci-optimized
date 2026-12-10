@@ -1,0 +1,11 @@
+# @temporalio/core-bridge 1.15.0 (pinned by upstream's nestjs-temporal-core; 1.28 is a 13-minor jump) embeds the Rust crates below. The worker only dials our own Temporal server over gRPC: no QUIC listener, no CRL parsing, no zip extraction, so none is reachable.
+# zip: archive extraction, never used by the worker
+CVE-2026-115905
+# zip: archive extraction, never used by the worker
+CVE-2026-115909
+# quinn-proto: the worker opens no QUIC endpoint
+CVE-2026-31812
+# quinn-proto: the worker opens no QUIC endpoint
+GHSA-4w2j-m93h-cj5j
+# rustls-webpki: CRLs are never parsed against our own Temporal server
+GHSA-82j2-j2ch-gfr8
