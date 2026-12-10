@@ -1,0 +1,5 @@
+# Trivy secret rule gcp-service-account matches the UI help text of the dashboard (the GCS
+# storage form): a placeholder `{"type": "service_account", "project_id": "...", ...}` and the
+# sentence "a document with \"type\": \"service_account\"" in the bundled main-*.js and
+# router-*.mjs. No key material is present (checked in the built image).
+gcp-service-account
