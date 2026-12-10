@@ -17,6 +17,15 @@ version="${img_version:-}" revision="${img_revision:-}"
 [[ -n $version ]] || { echo "$file: version is required" >&2; exit 1; }
 [[ $revision =~ ^[1-9][0-9]*$ ]] || { echo "$file: revision must be a positive integer" >&2; exit 1; }
 
+# A repack's upstream stage (`FROM <image>:<tag>@<digest> AS upstream`) is bumped by Renovate's
+# Dockerfile manager and image.yml's version by its custom manager, in one grouped PR. They must agree.
+while read -r _ from _ stage; do
+  [[ ${stage,,} == upstream ]] || continue
+  tag="${from%@*}"; tag="${tag##*:}"
+  [[ $tag == ?(v)"$version"?(-*) ]] ||
+    { echo "$file: version $version but the upstream stage is $from" >&2; exit 1; }
+done < <(grep -iE '^FROM [^ ]+ AS upstream$' "images/$name/Dockerfile" || :)
+
 image="${REGISTRY:-ghcr.io/ecleangg}/$name"
 tag="$version-r$revision"
 compare="${img_compare:-}"

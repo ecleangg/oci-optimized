@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Smoke test and measurement gate for a built image.
 #   smoke.sh <name> <image-ref>
-# 1. Runs images/<name>/test/smoke.sh with IMAGE_REF set when it exists. Otherwise starts the image
-#    with image.yml's `smoke` settings and waits for HTTP 2xx/3xx on smoke.path (without smoke.port:
-#    the container must keep running smoke.settle seconds, or exit 0 with smoke.oneshot).
+# 1. Runs images/<name>/test/smoke.sh with IMAGE_REF set when it exists. Then, unless the test is all
+#    there is (no smoke.port, smoke.settle or smoke.oneshot), starts the image with image.yml's
+#    `smoke` settings and waits for HTTP 2xx/3xx on smoke.path (without smoke.port: the container must
+#    keep running smoke.settle seconds, or exit 0 with smoke.oneshot).
 # 2. Measures size, seconds to ready and idle memory, for the image and for image.yml's `compare`
 #    image started the same way, into the job summary. Fails when the image is better on none of
 #    the three, unless `gate: report`.
@@ -71,10 +72,13 @@ start() {
   ready=$(( $(now) - t0 ))
 }
 
+# A custom test runs first. The generic start, measurement and gate follow when image.yml says how
+# to start the image on its own (smoke.port, smoke.settle or smoke.oneshot); images that need helper
+# containers leave those out and are checked by their test alone.
 if [[ -x images/$name/test/smoke.sh ]]; then
   IMAGE_REF="$ref" "images/$name/test/smoke.sh"
   echo "### $name: custom smoke test passed" >> "$summary"
-  exit 0
+  [[ -n $port || -n ${img_smoke_settle:-} || $oneshot == true ]] || exit 0
 fi
 
 start "smoke-$name" "$ref"; our_ready=$ready
