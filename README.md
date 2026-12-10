@@ -103,7 +103,8 @@ one of the three (`gate: report` to only report). Before production use, an imag
 ## Publishing
 
 `publish.yml` publishes the images a merge to `main` changed, every image weekly (bases and packages
-get their security fixes), or the ones named in a manual run. `image-publish.yml` builds once and
+get their security fixes), or the ones named in a manual run. `image-publish.yml` calls the org's shared
+`ecleangg/.github` image-publish workflow, which builds once and
 pushes the image by digest, untagged, with SLSA v1 provenance and an SBOM; scans and smoke-tests that
 digest; only if both pass adds `<version>-r<revision>`, `<version>` and `latest` to it (a registry-side
 copy, same digest); and signs keylessly. A failed scan or smoke test leaves an untagged digest and no
@@ -112,7 +113,8 @@ pull request's layer cache, and a build for the registry carries attestations th
 
 ```sh
 cosign verify ghcr.io/ecleangg/<name>@<digest> \
-  --certificate-identity-regexp '^https://github\.com/ecleangg/oci-optimized/\.github/workflows/image-publish\.yml@' \
+  --certificate-identity-regexp '^https://github\.com/ecleangg/\.github/\.github/workflows/image-publish\.yml@' \
+  --certificate-github-workflow-repository ecleangg/oci-optimized \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
