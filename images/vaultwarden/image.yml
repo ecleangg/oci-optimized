@@ -1,4 +1,4 @@
-description: Vaultwarden (Bitwarden-compatible server): static musl binary, SQLite only, mimalloc, on scratch
+description: "Vaultwarden (Bitwarden-compatible server), static musl binary, SQLite only, mimalloc, on scratch"
 source: https://github.com/dani-garcia/vaultwarden
 licence: AGPL-3.0-only
 # renovate: datasource=github-releases depName=dani-garcia/vaultwarden
