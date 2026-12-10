@@ -1,0 +1,8 @@
+description: PostgreSQL with pgBackRest, hypopg and pgvector on Debian trixie; no Patroni, JIT or perl
+source: https://github.com/postgres/postgres
+licence: PostgreSQL
+# renovate: datasource=docker depName=postgres versioning=loose extractVersion=^(?<version>\d+\.\d+)-trixie$
+version: "19.0"
+revision: 1
+# Own test/smoke.sh (extensions, pgbackrest): scripts/smoke.sh then skips the size/startup gate.
+compare: postgres:{version}-trixie
