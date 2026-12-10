@@ -1,6 +1,7 @@
-# Builds one image from images/<name>/, scans it before anything is pushed (a vulnerable image never
-# publishes), runs its smoke test, pushes it to ghcr.io/ecleangg/<name> as <version>-r<revision>,
-# <version> and latest with SLSA v1 provenance and an SBOM, and signs it keylessly with cosign.
+# Builds one image from images/<name>/ once and pushes it to ghcr.io/ecleangg/<name> by digest, untagged,
+# with SLSA v1 provenance and an SBOM. That digest is scanned and smoke-tested; only if both pass does it
+# get <version>-r<revision>, <version> and latest (a vulnerable image is never tagged), and a keyless
+# cosign signature.
 #
 # The same steps as ecleangg/.github-private's docker-publish.yml, which a public repository cannot
 # call; keep the two in step. Verify a signature with
@@ -75,9 +76,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # One build. It is pushed by digest, untagged, with SLSA v1 provenance and an SBOM; the scan and
+      # the smoke test then run on that very digest, and only a passing digest gets its tags.
+      # (A docker or OCI tarball cannot carry the attestations: the docker exporter rejects an image
+      # index, and Trivy does not read an OCI archive, so the registry copy is the scanned artifact.)
       # Reproducible: SOURCE_DATE_EPOCH is the last commit touching the image directory, and layer
       # timestamps are rewritten to it, so a rebuild with unchanged inputs gives the same digest.
-      - name: Build image for scanning
+      - name: Build and push by digest
+        id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: images/${{ inputs.name }}
@@ -89,43 +95,51 @@ jobs:
           # Base images are digest-pinned; pull anyway so a moved tag without a digest is noticed.
           pull: true
           push: false
-          outputs: type=docker,dest=${{ runner.temp }}/image.tar,rewrite-timestamp=true
+          # No `tags`: they would turn this into a tagged push, which push-by-digest rejects.
+          outputs: type=image,name=${{ steps.meta.outputs.image }},push-by-digest=true,name-canonical=true,push=true,unpack=false,compression=${{ inputs.layer-compression }},force-compression=true,oci-mediatypes=true,rewrite-timestamp=true
+          provenance: mode=max,version=v1
+          sbom: generator=docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
           cache-from: type=gha,scope=${{ inputs.name }}
           cache-to: type=gha,scope=${{ inputs.name }},mode=max
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           github-token: ""
+      # The digest is the image index the attestations are part of; make sure it resolves and has them.
+      - name: Check the pushed digest
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .Provenance}}' | jq -e 'length > 0' > /dev/null
+          docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .SBOM}}' | jq -e 'length > 0' > /dev/null
       - name: Scan image
         uses: ecleangg/.github/.github/actions/trivy-image@37ece5693f054034db136a3ddde8b866af064113 # main
         with:
-          tarball: ${{ runner.temp }}/image.tar
+          image: ${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}
+          registry-username: ${{ github.actor }}
+          registry-password: ${{ github.token }}
           ignore-file: images/${{ inputs.name }}/.trivyignore
           title: ${{ inputs.name }}
       - name: Smoke
         env:
           NAME: ${{ inputs.name }}
-          REF: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          REF: ${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}
         run: |
-          docker load --input "$RUNNER_TEMP/image.tar"
+          docker pull --quiet "$REF" > /dev/null
           scripts/smoke.sh "$NAME" "$REF"
-      - name: Build and push
-        id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: images/${{ inputs.name }}
-          file: images/${{ inputs.name }}/Dockerfile
-          build-args: |
-            ${{ steps.meta.outputs.build-args }}
-            SOURCE_DATE_EPOCH=${{ steps.meta.outputs.epoch }}
-          platforms: ${{ steps.meta.outputs.platforms }}
-          push: false
-          outputs: type=image,push=true,unpack=false,compression=${{ inputs.layer-compression }},force-compression=true,oci-mediatypes=true,rewrite-timestamp=true
-          provenance: mode=max,version=v1
-          sbom: generator=docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
-          cache-from: type=gha,scope=${{ inputs.name }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          github-token: ""
+      # Scan and smoke passed: point the tags at the digest (a registry-side copy of the index, so the
+      # digest and its attestations stay as built). On a failure above nothing is tagged and the
+      # untagged digest is left for the package-prune workflow.
+      - name: Tag
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          args=()
+          while IFS= read -r t; do [ -n "$t" ] && args+=(--tag "$t"); done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"
+          docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Provenance}}' | jq -e 'length > 0' > /dev/null
+          [ "$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{.Manifest.Digest}}')" = "$DIGEST" ]
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign
         env:
