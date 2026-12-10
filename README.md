@@ -28,6 +28,7 @@ revision: 1            # recipe revision: raise it when the Dockerfile changes w
 compare: vaultwarden/server:{version}-alpine   # upstream image the gate compares with; omit if none
 compare-port: 80       # optional; when upstream listens elsewhere
 gate: enforce          # enforce (default) or report
+visibility: public    # package visibility on ghcr.io: public (default) or private
 build-args: {}         # extra build arguments (no secrets)
 platforms: [linux/amd64]  # optional; the only platform built, anything else fails
 smoke:
@@ -115,8 +116,7 @@ cosign verify ghcr.io/ecleangg/<name>@<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-A new package on ghcr.io starts private: make it public in the package settings once (except
-`bugsink`, which stays private; see its image.yml).
+A new package on ghcr.io starts private: make it public in the package settings once.
 
 ## Licence
 

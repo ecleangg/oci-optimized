@@ -1,0 +1,16 @@
+description: Bugsink error tracking on distroless Python; SQLite only, without the proprietary ee/ directory
+source: https://github.com/bugsink/bugsink
+licence: PolyForm-Shield-1.0.0
+# renovate: datasource=github-tags depName=bugsink/bugsink
+version: 2.7.3
+revision: 1
+compare: bugsink/bugsink:{version}
+visibility: public     # owner approved a public package
+smoke:
+  port: 8000
+  path: /accounts/login/
+  timeout: 90
+  env:
+    SECRET_KEY: smoke-test-only-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJ
+    BASE_URL: http://localhost:8000
+    PHONEHOME: "false"
