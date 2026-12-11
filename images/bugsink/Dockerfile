@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Bugsink (PolyForm Shield 1.0.0; LICENSE shipped in /licenses) from the PyPI wheel on distroless Python: SQLite only (no mysqlclient, no psycopg), no ee/ (proprietary
-# licence), bytecode and static files built here, no shell (start.py replaces monofy), writes only under /data.
+# license), bytecode and static files built here, no shell (start.py replaces monofy), writes only under /data.
 
 # The builder's Python minor must match the distroless one (3.13). Built for the target platform, not BUILDPLATFORM:
 # collectstatic runs the app, which needs the native wheels (zlib-rust, brotli-rs) to import.

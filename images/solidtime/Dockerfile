@@ -26,7 +26,7 @@ RUN --mount=type=cache,target=/root/.npm \
 
 # The app with PHP and its libraries, laid out as the final filesystem under /out.
 FROM dunglas/frankenphp:1.14-php8.3-trixie@sha256:5fcd6467b00292591b93d8ed8a6e9799732c7c596d738758b45be52f1f9e7593 AS php
-# pdo_pgsql and redis are what production uses (Postgres, Valkey); gd, intl, zip and bcmath are
+# pdo_pgsql and redis support PostgreSQL and Redis/Valkey; gd, intl, zip, and bcmath are
 # required by Filament and the spreadsheet export; pcntl by Horizon and the scheduler loop. Upstream
 # also ships mysql, ldap, kafka, ffi, bz2, apcu, exif and vim, git, curl, supervisor.
 # gd is built here with only JPEG and PNG: the packaged one links AVIF, WebP and FreeType (30 MB of

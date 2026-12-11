@@ -2,7 +2,7 @@ description: Postiz frontend (Next.js standalone) on Node. No pm2 or nginx
 source: https://github.com/gitroomhq/postiz-app
 licence: AGPL-3.0-only
 # renovate: datasource=github-releases depName=gitroomhq/postiz-app extractVersion=^v(?<version>.+)$
-version: 2.26.2        # production runs 2.26.0; 2.26.1 and 2.26.2 are patch releases
+version: 2.26.2
 revision: 1
 # The upstream image is one container (pm2 + nginx); nginx answers / on 5000 from this frontend.
 compare: ghcr.io/gitroomhq/postiz-app:v{version}

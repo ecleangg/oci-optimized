@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the image with the production preload libraries, waits for pg_isready, creates every
+# Starts the image with standard preload libraries, waits for pg_isready, creates every
 # extension, checks that JIT, perl and the package manager are gone, and runs pgbackrest.
 # Gets IMAGE_REF.
 set -euo pipefail

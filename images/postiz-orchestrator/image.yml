@@ -2,7 +2,7 @@ description: Postiz orchestrator (Temporal worker and cron) on Node, Prisma on t
 source: https://github.com/gitroomhq/postiz-app
 licence: AGPL-3.0-only
 # renovate: datasource=github-releases depName=gitroomhq/postiz-app extractVersion=^v(?<version>.+)$
-version: 2.26.2        # production runs 2.26.0; 2.26.1 and 2.26.2 are patch releases
+version: 2.26.2
 revision: 1
 # Upstream is one container (pm2 + nginx + backend + frontend + orchestrator); there is no like-for-like
 # image: the gate compares one service's size and idle memory with the whole combined container. Bun is not an option: the Temporal worker runs workflows in `vm`

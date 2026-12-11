@@ -1,12 +1,11 @@
-# Publishes one image from images/<name>/ with ecleangg/.github's image-publish.yml: one build, pushed
-# by digest untagged with SLSA v1 provenance and an SBOM; that digest is scanned and smoke-tested
-# (scripts/smoke.sh); only if both pass does it get its tags; then a keyless cosign signature. Version
-# tags (<version>-r<revision>, <version>, latest) come only from a GitHub release: on a push to main
-# the `release` job makes the release `<name>/v<version>-r<revision>` when image.yml's version or
-# revision is new (notes from the pull request), and only then are the version tags added. Any other
-# run, an image change that moved neither, the weekly rebuild or a manual run, gets sha-<short> and the
-# moving `main` tag. This file only reads images/<name>/image.yml (scripts/meta.sh) and passes
-# the result on. Verify a signature with
+# Publishes one image from images/<name>/ via ecleangg/.github's image-publish.yml: builds once,
+# pushes an untagged digest with SLSA v1 provenance and an SBOM, scans and smoke-tests that digest
+# (scripts/smoke.sh), applies tags only if both pass, and signs keylessly with Cosign. Version tags
+# (<version>-r<revision>, <version>, latest) are applied only from a GitHub release: on pushes to
+# main, the `release` job creates `<name>/v<version>-r<revision>` when image.yml bumps version or
+# revision. Other runs publish `sha-<short>` and the moving `main` tag.
+#
+# Verify a published digest:
 #   cosign verify ghcr.io/ecleangg/<name>@<digest> \
 #     --certificate-identity-regexp '^https://github\.com/ecleangg/\.github/\.github/workflows/image-publish\.yml@' \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com
