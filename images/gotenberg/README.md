@@ -1,23 +1,22 @@
 # gotenberg
 
-Gotenberg 9.13.0 with Chromium and LibreOffice (writer, calc, impress) on Debian 13 slim, glibc (https://github.com/gotenberg/gotenberg). Compared with `gotenberg/gotenberg:9.13.0`.
+[Gotenberg](https://github.com/gotenberg/gotenberg) 9.13.0 with Chromium and LibreOffice (Writer, Calc, Impress) on Debian 13 slim (glibc). Compared against `gotenberg/gotenberg:9.13.0`.
 
 ## Differences from upstream
 
-- The Go binary is built from the release source (static, `-trimpath`, stripped). Only the full `gotenberg` binary is built, not the chromium-only or libreoffice-only ones. `lok` is downloaded with its checksum verified.
-- LibreOffice: writer, calc and impress only. No draw or math, no hyphenation packs. It comes from trixie-backports because `lok` is built against that LibreOfficeKit.
-- Fonts: Carlito, Caladea, Liberation, DejaVu core, Noto Color Emoji. No Noto CJK or other Noto scripts and no URW fonts. The image targets English and Swedish; other scripts may not render.
-- Pruned to save size: docs, man pages, locales, Mesa's LLVM rasteriser and z3 (Chromium uses its own SwiftShader with the GPU off), LibreOffice gallery, templates, wizards and dark icon themes, Chromium locales except en-US and sv, the Vulkan validation layer, most gconv modules and icon themes.
-- No setuid files, no apt binaries or apt state.
-- Version files are written at build time (`/opt/gotenberg/versions`), replacing upstream's `capture-version.sh`.
-- Same as upstream: uid/gid 1001, tini entrypoint, `CMD ["gotenberg"]`, port 3000.
-- OpenTelemetry exporters default to `none`.
+- **Built from source.** Compiles only the full static `gotenberg` binary (`-trimpath`, stripped), omitting the Chromium-only and LibreOffice-only variants. Downloads `lok` with checksum verification.
+- **Scoped LibreOffice.** Includes Writer, Calc, and Impress from `trixie-backports` (matching the LibreOfficeKit version `lok` expects), omitting Draw, Math, and hyphenation packs.
+- **Scoped fonts and locales.** Ships Carlito, Caladea, Liberation, DejaVu core, and Noto Color Emoji, with Chromium locales limited to `en-US` and `sv`. Omits Noto CJK, other Noto scripts, and URW fonts; other scripts may not render.
+- **Pruned runtime.** Strips docs, man pages, extra locales, Mesa's LLVM rasterizer and `z3` (Chromium uses SwiftShader with GPU disabled), LibreOffice galleries/templates/wizards/dark icon themes, the Vulkan validation layer, most `gconv` modules, and icon themes.
+- **Hardened surface.** Removes `apt` binaries, package state, and all setuid files.
+- **Build-time metadata.** Writes version files to `/opt/gotenberg/versions` during the build instead of running upstream's `capture-version.sh`.
+- **Defaults.** Matches upstream UID/GID (`1001`), `tini` entrypoint, `CMD ["gotenberg"]`, and port `3000`. OpenTelemetry exporters default to `none`.
 
-## Using it
+## Usage
 
-- Port 3000; health at `GET /health`.
-- `curl` and the shell are still in the image so that `sh -c 'curl .../health'` health checks keep working.
+- Exposes port `3000`; health endpoint is `GET /health`.
+- Keeps `curl` and `/bin/sh` so `sh -c 'curl .../health'` health checks continue working.
 
 ## Security exceptions
 
-None: there is no `.trivyignore`.
+None (no `.trivyignore`).

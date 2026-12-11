@@ -1,9 +1,8 @@
 name: CI
 
-# Pull request check for the images a change touches: one build per image, then the Trivy scan
-# (shared ecleangg/.github trivy-image action) and the smoke test and measurement gate
-# (scripts/smoke.sh) on that same build. Public repository: the self-hosted runner groups do not
-# serve it, so every job runs on GitHub-hosted runners.
+# Builds every image touched by a change once, runs Trivy (via the shared ecleangg/.github
+# trivy-image action), and runs the smoke test and measurement gate (scripts/smoke.sh) on the
+# exact same build using GitHub-hosted runners.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

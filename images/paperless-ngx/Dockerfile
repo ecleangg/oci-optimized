@@ -45,7 +45,7 @@ COPY --from=frontend /src/src/documents/static/frontend/ ./documents/static/fron
 RUN find documents/static/frontend -mindepth 1 -maxdepth 1 -type d ! -name en-US ! -name sv-SE -exec rm -rf {} + \
  && export PAPERLESS_SECRET_KEY=build-time-dummy && python manage.py collectstatic --clear --no-input -v0 \
  && python manage.py compilemessages -v0 \
- # Tests, sources of compiled catalogues and the collected frontend source are not needed at run time. Nor are the
+ # Tests, sources of compiled catalogs, and the collected frontend source are not needed at runtime. Nor are the
  # SBOMs inside wheels' dist-info.
  && rm -rf documents/static paperless_testing conftest.py documents/tests */tests locale/*/LC_MESSAGES/*.po \
  && find /opt/venv -type d \( -name tests -o -name sboms \) -prune -exec rm -rf {} + \

@@ -28,7 +28,7 @@ EOT
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS debs
 # VERSION is the PostgreSQL release from image.yml (19.0): its major picks the packages.
 ARG VERSION
-# pgBackRest must be the same version on every node.
+# Pin pgBackRest to match backup repositories across nodes.
 # renovate: datasource=github-releases depName=pgbackrest/pgbackrest extractVersion=^release/(?<version>.+)$
 ARG PGBACKREST_VERSION=2.60.1
 # renovate: datasource=github-releases depName=pgvector/pgvector extractVersion=^v(?<version>.+)$

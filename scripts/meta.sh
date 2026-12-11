@@ -37,7 +37,7 @@ for v in ${!img_build_args_*}; do build_args+=$'\n'"${v#img_build_args_}=${!v}";
 
 platforms=""
 for v in ${!img_platforms_*}; do
-  # Every host is x86-64; an arm build would only cost CI time.
+  # Only linux/amd64 is supported; reject other platforms early.
   [[ ${!v} == linux/amd64 ]] || { echo "$file: platform ${!v}; only linux/amd64 is built" >&2; exit 1; }
   platforms+="${platforms:+,}${!v}"
 done
