@@ -1,6 +1,6 @@
 # shlink
 
-[Shlink](https://github.com/shlinkio/shlink) 5.1.9 (MIT) with RoadRunner on PHP 8.5 and Alpine 3.25, published as `ghcr.io/ecleangg/shlink`. Shlink source is unpatched.
+[Shlink](https://github.com/shlinkio/shlink) 5.2.0 (MIT) with RoadRunner on PHP 8.5 and Alpine 3.25, published as `ghcr.io/ecleangg/shlink`. Shlink source is unpatched.
 
 ## Differences from upstream
 
