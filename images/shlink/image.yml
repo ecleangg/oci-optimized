@@ -2,7 +2,7 @@ description: Shlink URL shortener with the RoadRunner runtime, SQLite and Postgr
 source: https://github.com/shlinkio/shlink
 licence: MIT
 # renovate: datasource=github-releases depName=shlinkio/shlink extractVersion=^v(?<version>.+)$
-version: 5.1.9
+version: 5.2.0
 revision: 1
 compare: shlinkio/shlink:{version}
 compare-port: 8080
