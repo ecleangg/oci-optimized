@@ -24,7 +24,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/g
 
 FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 # tini reaps the processes Chromium and LibreOffice leave behind. curl stays because the
-# production stacks health-check with `curl /health`; the base's shell stays for the same reason.
+# Kept so container health checks can call `curl /health` via /bin/sh.
 # Fonts: metric-compatible Carlito and Caladea plus Liberation for Office documents, DejaVu as the
 # fallback, Noto Color Emoji for e-mail. No CJK and no other Noto scripts (Swedish and English).
 # LibreOffice comes from trixie-backports because lok is built against its LibreOfficeKit.
@@ -44,7 +44,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
  && useradd --uid 1001 --gid gotenberg --groups root --home-dir /home/gotenberg --no-create-home --shell /usr/sbin/nologin gotenberg \
  && install -d -o 1001 -g 0 -m 775 /home/gotenberg \
 # Prune what neither Chromium nor LibreOffice reads headless: docs, locales, Mesa's LLVM software
-# rasteriser (Chromium brings SwiftShader and runs with the GPU off), LibreOffice's gallery,
+# rasterizer (Chromium brings SwiftShader and runs with the GPU off), LibreOffice's gallery,
 # templates and wizards, and Chromium's UI translations other than English and Swedish.
  && rm -rf /usr/share/doc /usr/share/man /usr/share/info /usr/share/lintian /usr/share/locale \
       /usr/lib/*-linux-gnu/libLLVM* /usr/lib/*-linux-gnu/libgallium* /usr/lib/*-linux-gnu/libz3* \

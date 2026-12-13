@@ -1,22 +1,23 @@
 # tika
 
-Apache Tika server 4.3.0, standard flavour (no tesseract or gdal), on a trimmed JRE (https://github.com/apache/tika). Compared with `apache/tika:4.3.0`.
+[Apache Tika](https://github.com/apache/tika) server 4.3.0 (standard flavor, without Tesseract or GDAL) on a trimmed Temurin 25 JRE. Compared against `apache/tika:4.3.0`.
 
 ## Differences from upstream
 
-- Built from the Apache `tika-server-standard` zip, checked against the project's GPG signing keys. OCR is not included; run it elsewhere (for example in paperless). Text extraction from docx and pdf is checked in the build.
-- Runtime is a jlink'd Temurin 25 JRE with only the modules the jars need (plus charsets, crypto.ec, unsupported, management), on `distroless/cc-debian13`. No JDK, shell, package manager or curl, no setuid files.
-- Runs as uid/gid 65532. It writes only to `/tmp`, so a read-only root filesystem and `--cap-drop ALL` work.
-- Faster start and lower memory: AppCDS archives for the server and the forked parser JVM, made at build time; SerialGC, `-Xss512k`, `-Xms16m`, tiered compilation stopped at C1, small heap free ratios.
-- One parser JVM (`pipes.numClients: 1` in `/opt/tika/tika-config.json`), not four pre-started ones.
-- Not kept from upstream: the XML entity limits in its `JAVA_TOOL_OPTIONS`. They are not set here; add them if you need them.
-- The server listens on `0.0.0.0:9998` and is started with `-c /opt/tika/tika-config.json`.
+- **Verified binary, no OCR.** Built from the official Apache `tika-server-standard` archive verified against Apache GPG keys. Omits OCR (handle OCR externally if needed); the build verifies `.docx` and `.pdf` text extraction.
+- **Custom `jlink` JRE on distroless.** Bundles only the JVM modules required by Tika (plus `charsets`, `crypto.ec`, `unsupported`, and `management`) onto `gcr.io/distroless/cc-debian13`. No JDK, shell, package manager, `curl`, or setuid files.
+- **Non-root and read-only friendly.** Runs as UID/GID `65532` and writes only to `/tmp`, supporting a read-only root filesystem and `--cap-drop ALL`.
+- **Startup and memory tuning.** Generates AppCDS archives at build time for both the server and forked parser JVM, and configures `SerialGC`, `-Xss512k`, `-Xms16m`, C1-only tiered compilation, and tight heap free ratios.
+- **Single parser JVM.** Sets `pipes.numClients: 1` in `/opt/tika/tika-config.json` instead of pre-starting four parser JVMs.
+- **No baked-in XML entity limits.** Does not carry over upstream's `JAVA_TOOL_OPTIONS` XML entity limits; pass them via `JAVA_TOOL_OPTIONS` if required.
+- **Listening address.** Listens on `0.0.0.0:9998` with `-c /opt/tika/tika-config.json`.
 
-## Using it
+## Usage
 
-- Port 9998; `GET /tika` is the readiness check. No `HEALTHCHECK`, and no curl inside, so use an external probe.
-- `JAVA_TOOL_OPTIONS` (for example `-XX:MaxRAMPercentage=40`) still works.
+- Exposes port `9998`; readiness endpoint is `GET /tika`.
+- **Health check:** Probe `GET /tika` externally; no `HEALTHCHECK` or `curl` is included.
+- Customize JVM flags via `JAVA_TOOL_OPTIONS` (for example, `-XX:MaxRAMPercentage=40`).
 
 ## Security exceptions
 
-None: there is no `.trivyignore`.
+None (no `.trivyignore`).

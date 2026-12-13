@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pgdog smoke test (IMAGE_REF): a throwaway Postgres, pgdog started the way production runs it
+# pgdog smoke test (IMAGE_REF): starts a throwaway Postgres and pgdog with hardened runtime flags
 # (uid 65534, read-only rootfs, no capabilities, config and users mounted read-only), then:
 #   1. :8432 answers 200 (only when a pool is healthy), probed from the Postgres container
 #   2. a query through :6432 returns the right answer

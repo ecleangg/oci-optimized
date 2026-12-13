@@ -1,5 +1,5 @@
 
-# --- eclean: appended to docker.py.template at build time ---------------------------------------------------------
+# --- Appended to docker.py.template at build time ----------------------------------------------------------------
 # Read-only rootfs: everything written lives under /data (upstream keeps the queue, the ingest store and the wake-up
 # calls under /tmp). They stay together, so a restart keeps queued events with their ingested payloads.
 DATABASES["snappea"]["NAME"] = os.getenv("SNAPPEA_DATABASE_PATH", "/data/snappea.sqlite3")

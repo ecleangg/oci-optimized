@@ -18,10 +18,9 @@ jobs:
       pull-requests: write
       actions: write
       packages: write
-      id-token: write # eclean-ci app token for the stale job
+      id-token: write # OIDC token required by the shared stale job
     uses: ecleangg/.github/.github/workflows/repo-health.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
-    # Production pins image digests that the shared package prune does not know about, so
-    # published versions are never pruned here.
+    # Keep published image versions intact so digest-pinned consumers do not break.
     with:
       runs-on: ubuntu-slim
       packages: false

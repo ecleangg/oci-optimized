@@ -1,29 +1,19 @@
 # pgdog
 
-[PgDog](https://github.com/pgdogdev/pgdog) 0.1.67 (Postgres pooler, load balancer and sharder, AGPL-3.0), built
-from the release tarball. Replaces `ghcr.io/pgdogdev/pgdog`. No patches to the source.
+[PgDog](https://github.com/pgdogdev/pgdog) 0.1.67 (AGPL-3.0), built from the release tarball with no source patches. Replaces `ghcr.io/pgdogdev/pgdog`.
 
 ## Differences from upstream
 
-- Distroless `cc-debian13:nonroot` instead of Ubuntu: just the `pgdog` binary and the primary-only-tables plugin.
-  No shell, psql, tcpdump, strace or netcat. This removes tools an attacker could use; debug from a sidecar.
-- Runs as uid/gid 65532. It was also run read-only, uid 65534, all capabilities dropped in the smoke test.
-- Built with Rust 1.100, not the 1.96 in upstream's `rust-toolchain.toml` (that file is removed in the build).
-  Release profile is upstream's (LTO, codegen-units=1). Symbols are kept, with frame pointers, for profiling.
-  `--cfg tokio_unstable` is set as upstream's `.cargo/config.toml` does; mold is not used.
-- Same contract as upstream: `/usr/local/bin/pgdog`, `WORKDIR /pgdog`, stop signal SIGINT, `RUST_LOG=info`, no
-  `ENTRYPOINT` (override `CMD` for arguments). No pgdog defaults are changed.
-- The plugin is at `/usr/lib/libpgdog_primary_only_tables.so`.
+- **Distroless base.** Uses `gcr.io/distroless/cc-debian13:nonroot` instead of Ubuntu, shipping only the `pgdog` binary and the primary-only-tables plugin (`/usr/lib/libpgdog_primary_only_tables.so`). Removes the shell, `psql`, `tcpdump`, `strace`, and `netcat`; debug via an ephemeral sidecar container.
+- **Non-root defaults.** Runs as UID/GID `65532` and supports a read-only root filesystem with all Linux capabilities dropped.
+- **Build toolchain.** Compiles with Rust 1.100 (removing upstream's `rust-toolchain.toml`) using upstream's release profile (LTO, `codegen-units=1`, `--cfg tokio_unstable`, without `mold`). Retains symbols and frame pointers for profiling.
+- **Runtime contract.** Preserves upstream paths and defaults: `/usr/local/bin/pgdog`, `WORKDIR /pgdog`, `STOPSIGNAL SIGINT`, `RUST_LOG=info`, and no `ENTRYPOINT` (pass flags via `CMD`).
 
-## Using it
+## Usage
 
-- Pass `--config` and `--users` pointing at your mounted `pgdog.toml` and `users.toml` (read-only is fine).
-- Anything that execs into the container for `psql` or `sh` needs another container.
+- Pass `--config` and `--users` pointing to mounted `pgdog.toml` and `users.toml` files (read-only mounts work).
+- Any workflow that previously ran `docker exec` for `psql` or `sh` should use a separate client or sidecar container.
 
 ## Security exceptions
 
 None (no `.trivyignore`).
-
-## Not determined
-
-- Whether upstream's image sets a different default user or ports; only the build files were compared.

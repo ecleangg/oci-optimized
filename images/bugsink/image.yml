@@ -5,7 +5,7 @@ licence: PolyForm-Shield-1.0.0
 version: 2.7.3
 revision: 1
 compare: bugsink/bugsink:{version}
-visibility: public     # owner approved a public package
+visibility: public
 smoke:
   port: 8000
   path: /accounts/login/

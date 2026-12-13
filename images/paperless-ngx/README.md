@@ -1,41 +1,26 @@
 # paperless-ngx
 
-[Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) 3.5.1 (document management, GPL-3.0) on
-`python:3.14-slim-trixie`. Replaces `ghcr.io/paperless-ngx/paperless-ngx`. No patches to the application source.
+[Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) 3.5.1 (GPL-3.0) on `python:3.14-slim-trixie`. Replaces `ghcr.io/paperless-ngx/paperless-ngx` with no application source patches.
 
 ## Differences from upstream
 
-- SQLite only: no PostgreSQL or MariaDB drivers or clients. `PAPERLESS_DBHOST` and friends will not work.
-- No s6-overlay. `/opt/start.py` is PID 1: it runs checks and migrations, creates the superuser if
-  `PAPERLESS_ADMIN_USER` is set, then runs the web server (granian) and one celery worker with beat embedded. If
-  either process dies the container exits, so rely on your restart policy. Fewer processes, less memory.
-- `PAPERLESS_<NAME>_FILE` secrets are still read (re-implemented in `start.py`).
-- OCR languages: English and Swedish only (plus `osd`). Other `PAPERLESS_OCR_LANGUAGE(S)` values will fail.
-- UI languages: only en-US and sv-SE are built (the other builds are about 500 MB).
-- No local embedding models (torch, sentence-transformers, transformers and dependencies). Remote embeddings
-  (openai, ollama) still work; local huggingface embeddings do not.
-- No pip, ensurepip, curl, gosu, gnupg, apt binaries, docs, man pages or locales. pip is removed because its
-  vendored SBOM lists an old setuptools that Trivy reports as installed. Setuid bits are stripped.
-- Bytecode, static files and message catalogues are built at image build time.
-- uid/gid 1000 (user `paperless`). Writes go only to the four volumes and `/tmp`, so the root filesystem can be
-  read-only. Management commands (`document_exporter`, `createsuperuser`, ...) are on PATH. The image still
-  has a shell (Debian slim).
-- Dependencies are resolved to the newest versions pyproject.toml allows (upstream's lock file is not used).
+- **SQLite only.** Omits PostgreSQL and MariaDB drivers and clients (`PAPERLESS_DBHOST` and related DB variables are unsupported).
+- **No `s6-overlay`.** `/opt/start.py` runs as PID 1: it runs checks and migrations, creates the superuser when `PAPERLESS_ADMIN_USER` is set, and runs Granian alongside a single Celery worker with beat embedded. If either process exits, the container exits so your orchestrator's restart policy handles recovery.
+- **Secrets support.** Re-implements `PAPERLESS_<NAME>_FILE` secret loading in `start.py`. Does not implement upstream container-only options such as `USERMAP_UID`/`USERMAP_GID`.
+- **Scoped languages.** Includes OCR packs for English and Swedish only (plus `osd`) and builds only `en-US` and `sv-SE` UI locales (other locale builds add ~500 MB). Other `PAPERLESS_OCR_LANGUAGE(S)` values will fail.
+- **No local embedding models.** Omits `torch`, `sentence-transformers`, and `transformers`. Remote embedding providers (OpenAI, Ollama) work; local Hugging Face embeddings do not.
+- **Pruned runtime.** Removes `pip`, `ensurepip`, `curl`, `gosu`, `gnupg`, `apt` binaries, docs, man pages, extra locales, and setuid bits. Dependencies resolve to the latest versions allowed by `pyproject.toml`.
+- **Build-time assets.** Precompiles Python bytecode, collects static files, and builds message catalogs during the image build.
+- **Permissions and shell.** Runs as UID/GID `1000` (`paperless`). Writes only to the four volume paths and `/tmp`, allowing a read-only root filesystem. Management commands (`document_exporter`, `createsuperuser`, etc.) remain on `PATH`, and Debian slim's shell stays available.
 
-## Using it
+## Usage
 
-- Port 8000. Volumes: `/usr/src/paperless/{data,media,consume,export}`. Needs Redis (`PAPERLESS_REDIS`).
-- Set `PAPERLESS_SECRET_KEY` yourself.
-- Existing PostgreSQL/MariaDB installs cannot move to this image without exporting (`document_exporter`) and
-  importing into a fresh SQLite instance.
-- Upstream's healthcheck uses curl; use an HTTP check on `/accounts/login/` from outside instead.
-- Files in the volumes must be writable by uid/gid 1000.
+- Exposes port `8000`; mount volumes at `/usr/src/paperless/{data,media,consume,export}`.
+- Requires Redis (`PAPERLESS_REDIS`) and `PAPERLESS_SECRET_KEY`.
+- Files in mounted volumes must be writable by UID/GID `1000`.
+- **Health check:** Probe `GET /accounts/login/` externally; `curl` is not installed.
+- Existing PostgreSQL or MariaDB instances must be exported with `document_exporter` and imported into a fresh SQLite instance.
 
 ## Security exceptions
 
 None (no `.trivyignore`).
-
-## Not determined
-
-- Whether upstream's container-only options (e.g. `USERMAP_UID/GID`) are honoured: `start.py` does not handle
-  them, so assume they are not.
