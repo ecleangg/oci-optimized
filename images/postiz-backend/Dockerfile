@@ -14,25 +14,24 @@ COPY patches/ /patches/
 RUN cd /src && git apply --whitespace=nowarn /patches/*.patch
 
 FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS build
-# renovate: datasource=npm depName=pnpm versioning=npm
-ARG PNPM=10.34.9
-# renovate: datasource=npm depName=@vercel/nft
-ARG NFT=1.11.22
-ENV CI=1 PNPM_HOME=/pnpm NEXT_TELEMETRY_DISABLED=1
+ENV CI=1 PNPM_HOME=/pnpm NEXT_TELEMETRY_DISABLED=1 PATH=/tools/node_modules/.bin:$PATH
 WORKDIR /src
-RUN --mount=type=cache,target=/root/.npm npm i -g pnpm@${PNPM} && npm i --prefix /nft @vercel/nft@${NFT}
+# Build tools (pnpm, and @vercel/nft for the tracer) from tools/package-lock.json: every package pinned by its
+# integrity hash (Scorecard Pinned-Dependencies); Renovate bumps them through the lockfile.
+COPY tools/package.json tools/package-lock.json /tools/
+RUN --mount=type=cache,target=/root/.npm npm ci --prefix /tools --ignore-scripts --no-audit --no-fund
 COPY --from=src /src/ ./
 # hoisted: plain node_modules paths, which the tracer below lists and tar copies as they are.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --config.node-linker=hoisted --config.store-dir=/pnpm/store
 RUN cd apps/backend && NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
-COPY trace.mjs /nft/
+COPY trace.mjs /tools/
 # The app, the generated Prisma client's files (its wasm is read by path, which the tracer cannot see),
 # and the Prisma CLI plus its schema engine (pnpm skips its postinstall) for the one-shot migration.
 RUN node node_modules/@prisma/engines/scripts/postinstall.js
 RUN mkdir /out && cd /src \
-    && { node /nft/trace.mjs /src apps/backend/dist/apps/backend/src/main.js \
-    && KEEP=prisma node /nft/trace.mjs /src node_modules/prisma/build/index.js; } | sort -u > /tmp/files \
+    && { node /tools/trace.mjs /src apps/backend/dist/apps/backend/src/main.js \
+    && KEEP=prisma node /tools/trace.mjs /src node_modules/prisma/build/index.js; } | sort -u > /tmp/files \
     && echo node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x >> /tmp/files \
     && find node_modules/.prisma/client -type f ! -name '*.d.ts' ! -name '*edge*' ! -name 'wasm*' ! -name '*browser*' >> /tmp/files \
     && tar -cf - -T /tmp/files | tar -xf - -C /out \

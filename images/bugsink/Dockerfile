@@ -9,10 +9,12 @@ ARG VERSION SOURCE_DATE_EPOCH=0
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app/site:/app \
     DJANGO_SETTINGS_MODULE=bugsink_conf SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 WORKDIR /app
-COPY conf-extra.py start.py /src/
+COPY conf-extra.py start.py requirements.txt /src/
 
+# requirements.txt pins bugsink (== image.yml version) and every dependency by hash (Scorecard Pinned-Dependencies).
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile --only-binary=:all: --target site "bugsink==${VERSION:?}" \
+    pip install --no-compile --only-binary=:all: --require-hashes --no-deps --target site -r /src/requirements.txt \
+ && test "$(sed -n 's/^Version: //p' site/bugsink-*.dist-info/METADATA)" = "${VERSION:?}" \
  # ee/ is proprietary: leave it out entirely (nothing outside ee/ and settings/personal/hosted.py imports it).
  && mkdir -p /licenses/bugsink && cp site/bugsink-*.dist-info/licenses/LICENSE /licenses/bugsink/ \
  && cd site && rm -rf ee bugsink/settings/personal bin tailwind/app_template_v* django/contrib/gis \
