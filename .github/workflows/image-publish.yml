@@ -95,7 +95,7 @@ jobs:
     permissions:
       contents: write # The tag and the release.
       pull-requests: read
-    uses: ecleangg/.github/.github/workflows/version.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
+    uses: ecleangg/.github/.github/workflows/version.yml@2eeeab00d6d03aef4a07d3f6ef958c084418041a # v1.1.0
     with:
       tag-prefix: ${{ inputs.name }}/v
       version: ${{ needs.meta.outputs.tag }}
@@ -109,7 +109,7 @@ jobs:
       contents: read
       packages: write # The push to ghcr.io.
       id-token: write # cosign's keyless signature.
-    uses: ecleangg/.github/.github/workflows/image-publish.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
+    uses: ecleangg/.github/.github/workflows/image-publish.yml@2eeeab00d6d03aef4a07d3f6ef958c084418041a # v1.1.0
     with:
       image: ${{ needs.meta.outputs.image }}
       context: images/${{ inputs.name }}
@@ -137,7 +137,7 @@ jobs:
     if: ${{ !cancelled() && needs.release.outputs.draft == 'true' && needs.publish.result == 'success' }}
     permissions:
       contents: write
-    uses: ecleangg/.github/.github/workflows/version-publish.yml@b7dbfcac87049ff6adc55535a5e4d3076259ebfd # v1.0.0
+    uses: ecleangg/.github/.github/workflows/version-publish.yml@2eeeab00d6d03aef4a07d3f6ef958c084418041a # v1.1.0
     with:
       release-id: ${{ needs.release.outputs.release-id }}
       latest: false
