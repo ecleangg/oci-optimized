@@ -1,0 +1,6 @@
+{
+  "name": "postiz-frontend-build-tools",
+  "private": true,
+  "description": "Build-time tools, installed with npm ci so every package is pinned by its lockfile integrity hash (OpenSSF Scorecard Pinned-Dependencies).",
+  "dependencies": { "pnpm": "10.34.9" }
+}

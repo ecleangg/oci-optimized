@@ -25,6 +25,11 @@
       ]
     }
   ],
+  "pip-compile": {
+    "managerFilePatterns": [
+      "/^images/[^/]+/requirements\\.txt$/"
+    ]
+  },
   "packageRules": [
     {
       "description": "One PR per image (upstream version, base digests and pinned tools together), so each passes its own build, scan and gate",

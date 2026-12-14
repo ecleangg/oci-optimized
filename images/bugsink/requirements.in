@@ -1,0 +1,3 @@
+# The bugsink release this image builds; keep equal to image.yml `version` (the build checks it). Renovate bumps both in
+# one PR and regenerates requirements.txt (hashes for every dependency) with the uv command in its header.
+bugsink==2.7.3

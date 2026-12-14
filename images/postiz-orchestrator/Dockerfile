@@ -15,13 +15,12 @@ COPY patches/ /patches/
 RUN cd /src && git apply --whitespace=nowarn /patches/*.patch
 
 FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS build
-# renovate: datasource=npm depName=pnpm versioning=npm
-ARG PNPM=10.34.9
-# renovate: datasource=npm depName=@vercel/nft
-ARG NFT=1.11.22
-ENV CI=1 PNPM_HOME=/pnpm NEXT_TELEMETRY_DISABLED=1
+ENV CI=1 PNPM_HOME=/pnpm NEXT_TELEMETRY_DISABLED=1 PATH=/tools/node_modules/.bin:$PATH
 WORKDIR /src
-RUN --mount=type=cache,target=/root/.npm npm i -g pnpm@${PNPM} && npm i --prefix /nft @vercel/nft@${NFT}
+# Build tools (pnpm, and @vercel/nft for the tracer) from tools/package-lock.json: every package pinned by its
+# integrity hash (Scorecard Pinned-Dependencies); Renovate bumps them through the lockfile.
+COPY tools/package.json tools/package-lock.json /tools/
+RUN --mount=type=cache,target=/root/.npm npm ci --prefix /tools --ignore-scripts --no-audit --no-fund
 COPY --from=src /src/ ./
 # hoisted: plain node_modules paths, which the tracer below lists and tar copies as they are.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
@@ -29,10 +28,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 RUN cd apps/orchestrator && NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
 # Workflows are bundled once here (patch 0003) instead of with webpack at every start.
 RUN node -e "require('@temporalio/worker').bundleWorkflowCode({workflowsPath: require.resolve('/src/apps/orchestrator/dist/apps/orchestrator/src/workflows')}).then((b) => require('fs').writeFileSync('/src/workflow-bundle.js', b.code))"
-COPY trace.mjs /nft/
+COPY trace.mjs /tools/
 # The app plus the generated Prisma client's files (its wasm is read by path, which the tracer cannot see).
 RUN mkdir /out && cd /src \
-    && node /nft/trace.mjs /src apps/orchestrator/dist/apps/orchestrator/src/main.js > /tmp/files \
+    && node /tools/trace.mjs /src apps/orchestrator/dist/apps/orchestrator/src/main.js > /tmp/files \
     && find node_modules/.prisma/client -type f ! -name '*.d.ts' ! -name '*edge*' ! -name 'wasm*' ! -name '*browser*' >> /tmp/files \
     && tar -cf - -T /tmp/files | tar -xf - -C /out \
     && mv /out/apps/orchestrator/dist /out/dist && cp workflow-bundle.js /out/
