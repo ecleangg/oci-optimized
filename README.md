@@ -89,6 +89,10 @@ cosign verify ghcr.io/ecleangg/<name>@<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
+**SLSA level.** Target: [SLSA Build L3](https://slsa.dev/spec/v1.1/levels#build-l3). Today: **Build L2**. The images are built on GitHub-hosted ephemeral runners by the shared reusable workflow, with BuildKit SLSA v1 provenance covered by the keyless Cosign signature over the index. The L3 gap: the `publish` job holds `id-token: write` and also runs this repository's `smoke` script, so tenant code could reach the signing identity. Signing has to move to a job that runs no code from this repository (`ecleangg/.github` image-publish).
+
+**OpenSSF Scorecard** (`scorecard.yml`) runs on every push to `main` and weekly. Its results appear in code scanning only and are not published to the OpenSSF API.
+
 New packages on `ghcr.io` start private; set package visibility to public once in GitHub package settings.
 
 ## License
