@@ -95,7 +95,7 @@ jobs:
           echo "due=true" >> "$GITHUB_OUTPUT"
       - id: scan
         if: steps.due.outputs.due == 'true'
-        uses: ecleangg/.github/.github/actions/trivy-image@2eeeab00d6d03aef4a07d3f6ef958c084418041a # v1.1.0
+        uses: ecleangg/.github/.github/actions/trivy-image@7cff719742631b7e39890bcaf0a3d4de2fff4965 # v1.1.1
         with:
           image: ghcr.io/ecleangg/${{ matrix.name }}:${{ steps.due.outputs.tag }}
           ignore-file: images/${{ matrix.name }}/.trivyignore
