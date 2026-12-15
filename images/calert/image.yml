@@ -3,7 +3,10 @@ source: https://github.com/mr-karan/calert
 licence: MIT
 # renovate: datasource=github-releases depName=mr-karan/calert extractVersion=^v(?<version>.+)$
 version: 2.5.0
-revision: 1
+revision: 2
+# Built for env-exec (the Google Chat webhook from the secrets file, not /etc/pve), not to beat upstream,
+# which is already a static scratch binary; ours adds env-exec and keeps the symbol table (section 5). Still measured.
+gate: report
 compare: ghcr.io/mr-karan/calert:v{version}-scratch
 platforms: [linux/amd64]
 smoke:
