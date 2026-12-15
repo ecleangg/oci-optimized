@@ -1,0 +1,12 @@
+description: HAProxy (load balancer and reverse proxy) from source on distroless, with OpenSSL, PCRE2 JIT and Prometheus exporter, no Lua or QUIC
+source: https://github.com/haproxy/haproxy
+licence: GPL-2.0-or-later
+# renovate: datasource=docker depName=haproxy versioning=semver
+version: 3.5.0
+revision: 1
+compare: haproxy:{version}
+platforms: [linux/amd64]
+smoke:
+  port: 8080
+  path: /
+  timeout: 90
