@@ -3,7 +3,7 @@ source: https://github.com/shlinkio/shlink
 licence: MIT
 # renovate: datasource=github-releases depName=shlinkio/shlink extractVersion=^v(?<version>.+)$
 version: 5.2.0
-revision: 1
+revision: 2
 compare: shlinkio/shlink:{version}
 compare-port: 8080
 smoke:

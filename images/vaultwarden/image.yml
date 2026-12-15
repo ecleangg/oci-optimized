@@ -3,7 +3,7 @@ source: https://github.com/dani-garcia/vaultwarden
 licence: AGPL-3.0-only
 # renovate: datasource=github-releases depName=dani-garcia/vaultwarden
 version: 1.37.5
-revision: 1
+revision: 2
 compare: vaultwarden/server:{version}-alpine
 compare-port: 80
 platforms: [linux/amd64]
