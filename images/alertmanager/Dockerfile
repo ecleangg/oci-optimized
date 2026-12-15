@@ -20,6 +20,10 @@ RUN --mount=type=cache,target=/root/.npm \
 
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
 ARG VERSION TARGETARCH
+# golang.org/x/net v0.61.0 (upstream's pin) has HIGH CVEs fixed in 0.62.0 (html) and 0.64.0 (idna and
+# http). Bumped here; drop it once upstream's go.mod is past this.
+# renovate: datasource=go depName=golang.org/x/net
+ARG XNET_VERSION=v0.64.0
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/prometheus/alertmanager/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
 WORKDIR /src
@@ -27,7 +31,8 @@ RUN tar xzf /src.tgz --strip-components=1
 COPY --from=ui /src/ui/app/dist ui/app/dist
 # Symbol table kept (-w only) for the eBPF profiler; Go keeps frame pointers by default.
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
-    go build -trimpath -buildvcs=false -tags netgo \
+    go get golang.org/x/net@${XNET_VERSION} \
+ && go build -trimpath -buildvcs=false -tags netgo \
       -ldflags "-w -buildid= -X github.com/prometheus/common/version.Version=${VERSION}" \
       -o /out/bin/ ./cmd/alertmanager ./cmd/amtool \
  && mkdir -p /out/data /out/etc/alertmanager \
