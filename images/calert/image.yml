@@ -1,0 +1,14 @@
+description: calert (Alertmanager webhook to Google Chat bridge) from source on scratch, run through env-exec
+source: https://github.com/mr-karan/calert
+licence: MIT
+# renovate: datasource=github-releases depName=mr-karan/calert extractVersion=^v(?<version>.+)$
+version: 2.5.0
+revision: 1
+compare: ghcr.io/mr-karan/calert:v{version}-scratch
+platforms: [linux/amd64]
+smoke:
+  port: 6000
+  path: /ping
+  timeout: 90
+  # The sample config ships in both images; its placeholder webhook is never called without an alert.
+  args: ["--config", "/app/config.sample.toml"]
