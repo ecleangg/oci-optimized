@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # Bugsink (PolyForm Shield 1.0.0; LICENSE shipped in /licenses) from the PyPI wheel on distroless Python: SQLite only (no mysqlclient, no psycopg), no ee/ (proprietary
 # license), bytecode and static files built here, no shell (start.py replaces monofy), writes only under /data.
+# Started through env-exec so SECRET_KEY and the other settings can come from /run/secrets/app.env.
+FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16de60fb787bf5a6e1f4ab8d4341e165b5 AS env-exec
 
 # The builder's Python minor must match the distroless one (3.13). Built for the target platform, not BUILDPLATFORM:
 # collectstatic runs the app, which needs the native wheels (zlib-rust, brotli-rs) to import.
@@ -31,6 +33,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 
 FROM gcr.io/distroless/python3-debian13@sha256:d8a7b1a5a8bacc87574b8e37fafaa834f87acfca20ee2cbeddda6f4c8fa4764d
 ENV PYTHONPATH=/app/site:/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DJANGO_SETTINGS_MODULE=bugsink_conf PORT=8000
+COPY --from=env-exec /env-exec /env-exec
 COPY --from=build /app /app
 COPY --from=build /licenses /licenses
 COPY --from=build --chown=14237:14237 /data /data
@@ -39,4 +42,4 @@ WORKDIR /app
 USER 14237:14237
 VOLUME /data
 EXPOSE 8000
-ENTRYPOINT ["/usr/bin/python3", "/app/start.py"]
+ENTRYPOINT ["/env-exec", "/usr/bin/python3", "/app/start.py"]
