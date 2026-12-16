@@ -1,0 +1,12 @@
+description: blackbox_exporter (Prometheus endpoint prober for HTTP, TCP, DNS and ICMP) from source on scratch
+source: https://github.com/prometheus/blackbox_exporter
+licence: Apache-2.0
+# renovate: datasource=github-releases depName=prometheus/blackbox_exporter extractVersion=^v(?<version>.+)$
+version: 0.30.0
+revision: 1
+compare: prom/blackbox-exporter:v{version}
+platforms: [linux/amd64]
+smoke:
+  port: 9115
+  path: /-/healthy
+  timeout: 90
