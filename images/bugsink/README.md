@@ -16,6 +16,7 @@
 
 - Exposes port `8000`; mount a persistent volume at `/data`.
 - Set `SECRET_KEY` and `BASE_URL` (set `PHONEHOME=false` to disable phone-home checks). Other settings follow upstream's Docker configuration template.
+- **Secrets from a file.** Starts through [env-exec](../env-exec), which loads `KEY=VALUE` lines from `/run/secrets/app.env` (if present) into the environment, so `SECRET_KEY`, `CREATE_SUPERUSER` or `EMAIL_HOST_PASSWORD` need not be in the container config.
 - **Health check:** Probe `GET /accounts/login/` externally. In-container `curl` checks will not work.
 - Existing upstream SQLite data directories work without changes; MySQL and PostgreSQL setups are unsupported.
 
