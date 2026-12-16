@@ -1,0 +1,16 @@
+description: Grafana (dashboards and observability UI) on distroless-slim with the VictoriaMetrics, VictoriaLogs, Infinity, GitHub, Jaeger and Pyroscope datasource plugins baked in
+source: https://github.com/grafana/grafana
+licence: AGPL-3.0-only
+# renovate: datasource=docker depName=grafana/grafana versioning=semver
+version: 13.4.0
+revision: 1
+# Larger than upstream by design: the plugins are baked in for an offline runtime (no egress, preinstall off).
+# The size gate would never pass, so it only reports.
+gate: report
+compare: grafana/grafana:{version}-distroless-slim
+platforms: [linux/amd64]
+smoke:
+  port: 3000
+  path: /api/health
+  # The first start migrates the SQLite database before the listener answers.
+  timeout: 180
