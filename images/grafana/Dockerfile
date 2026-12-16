@@ -34,3 +34,5 @@ ENV GF_PATHS_PLUGINS=/usr/share/grafana/plugins-baked \
     GF_ANALYTICS_FEEDBACK_LINKS_ENABLED=false \
     GF_NEWS_NEWS_FEED_ENABLED=false \
     GF_SECURITY_DISABLE_GRAVATAR=true
+# Same as upstream (472:0); repeated so the Dockerfile states it.
+USER 472:0
