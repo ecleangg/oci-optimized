@@ -1,0 +1,12 @@
+description: smokeping_prober (Prometheus ICMP latency prober) from source on scratch, unprivileged ICMP by default
+source: https://github.com/SuperQ/smokeping_prober
+licence: Apache-2.0
+# renovate: datasource=github-releases depName=SuperQ/smokeping_prober extractVersion=^v(?<version>.+)$
+version: 0.12.0
+revision: 1
+compare: quay.io/superq/smokeping-prober:v{version}
+platforms: [linux/amd64]
+smoke:
+  port: 9374
+  path: /-/healthy
+  timeout: 90

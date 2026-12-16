@@ -1,0 +1,9 @@
+---
+# Minimal default so the image starts. protocol: udp is unprivileged ICMP (datagram sockets, needs
+# net.ipv4.ping_group_range to include the container's gid); protocol: icmp opens raw sockets and needs CAP_NET_RAW.
+targets:
+- hosts:
+  - 127.0.0.1
+  interval: 1s
+  network: ip
+  protocol: udp
