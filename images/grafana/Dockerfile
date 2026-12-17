@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # Grafana on the upstream distroless-slim image (static Go binary, no shell, uid 472) with the datasource
-# plugins baked in: the runtime has no internet egress, so nothing can be installed at start and the
+# plugins baked in. The slim image ships an empty data/plugins-bundled, so the core datasources the full image
+# bundles there are absent; PostgreSQL is added below, pinned to the version the full 13.4.0 image bundles.
+# The runtime has no internet egress, so nothing can be installed at start and the
 # preinstall/plugin-admin paths are switched off. Plugins live in /usr/share/grafana/plugins-baked, not under
 # /var/lib/grafana, which is a mounted data volume in deployment and would hide them. Zips are pinned by the
 # sha256 grafana.com publishes for each version. Files are left exactly as shipped, including the other-OS
@@ -11,6 +13,8 @@ ADD --checksum=sha256:042cfdf74a2cbc63a0ff884bbcc3cc1defe6093171a285916b09f59284
     https://grafana.com/api/plugins/victoriametrics-metrics-datasource/versions/1.0.3/download /zips/victoriametrics-metrics-datasource.zip
 ADD --checksum=sha256:f2eb7cc22d034009448ea6a97e715391dabcbd54b146ebf110d3ba2322396bfa \
     https://grafana.com/api/plugins/victoriametrics-logs-datasource/versions/0.36.1/download /zips/victoriametrics-logs-datasource.zip
+ADD --checksum=sha256:9960729a53c221cb4bead3e487d674ddaab1912ad7d59a69fd88145ef7202375 \
+    "https://grafana.com/api/plugins/grafana-postgresql-datasource/versions/14.0.0/download?os=linux&arch=amd64" /zips/grafana-postgresql-datasource.zip
 ADD --checksum=sha256:b7d9e7219e26f655c9b03dc19c3d58bd2c4243c5b603956dab34c1c299c3cbe4 \
     "https://grafana.com/api/plugins/yesoreyeram-infinity-datasource/versions/4.1.9/download?os=linux&arch=amd64" /zips/yesoreyeram-infinity-datasource.zip
 ADD --checksum=sha256:53ae108173187369a439ecae9d28d4fd8c85120d7cc86c54945bf3655b3e7bac \
