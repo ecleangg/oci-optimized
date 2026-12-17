@@ -1,0 +1,14 @@
+description: zot (OCI registry, full build with sync, search and ui) repacked on scratch so Proxmox VE's OCI import accepts its layers
+source: https://github.com/project-zot/zot
+licence: Apache-2.0
+# renovate: datasource=docker depName=ghcr.io/project-zot/zot-linux-amd64 versioning=semver extractVersion=^v(?<version>.+)$
+version: 2.1.24
+revision: 1
+# Built for Proxmox VE's OCI import, not to beat upstream: the same binary, so speed and memory match.
+gate: report
+compare: ghcr.io/project-zot/zot-linux-amd64:v{version}
+platforms: [linux/amd64]
+smoke:
+  port: 5000
+  path: /v2/
+  timeout: 90
