@@ -7,6 +7,13 @@ FROM docker.io/dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d8349
 
 FROM scratch
 COPY --from=upstream /garage /garage
+# Proxmox VE's container setup resolves /etc/passwd in the rootfs and refuses to create one without it.
+COPY <<EOF /etc/passwd
+garage:x:999:999:garage:/var/lib/garage:/sbin/nologin
+EOF
+COPY <<EOF /etc/group
+garage:x:999:
+EOF
 EXPOSE 3900 3901 3902 3903
 USER 999:999
 CMD ["/garage", "server"]
