@@ -1,0 +1,8 @@
+[
+  {"id": "txn_1", "currency": "usd", "amount": 5000, "fee": 175, "reporting_category": "charge", "type": "charge"},
+  {"id": "txn_2", "currency": "usd", "amount": 2500, "fee": 105, "reporting_category": "charge", "type": "charge"},
+  {"id": "txn_3", "currency": "usd", "amount": -1000, "fee": 0, "reporting_category": "refund", "type": "refund"},
+  {"id": "txn_4", "currency": "usd", "amount": -2000, "fee": 1500, "reporting_category": "dispute", "type": "adjustment"},
+  {"id": "txn_5", "currency": "eur", "amount": 1000, "fee": 60, "reporting_category": "charge", "type": "charge"},
+  {"id": "txn_6", "currency": "usd", "amount": -50, "fee": 0, "reporting_category": "fee", "type": "stripe_fee"}
+]
