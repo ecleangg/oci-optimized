@@ -1,0 +1,13 @@
+# Go stdlib and golang.org/x/net in the upstream grafana binary (13.4.0 is the latest release) and in the baked plugin backends (upstream builds). Fixes need Go >= 1.27.5 and x/net >= 0.64.0 from upstream rebuilds; remove each entry once they ship.
+# x/net idna and stdlib: only configured hostnames (datasource URLs, OIDC issuer) are converted, never untrusted input, so the long-label CPU cost cannot be triggered
+CVE-2026-97044
+# net/http: needs a client configured with an https:// proxy; Grafana sets no proxy and its only egress is direct 443 to Access OIDC and the datasources
+CVE-2026-97053
+# net/http ReverseProxy trailer deduplication: DoS only (CPU/memory), and it needs a malicious upstream; Grafana is reachable only behind Cloudflare Access/WARP with no anonymous access; no upstream fix yet; remove when upstream rebuilds with Go >= 1.27.5; owner accepted 2026-12-17
+CVE-2026-97047
+# net/http and mime/multipart header parsing (RFC 2231 continuations): DoS only (CPU/memory); Grafana is reachable only behind Cloudflare Access/WARP with no anonymous access; no upstream fix yet; remove when upstream rebuilds with Go >= 1.27.5; owner accepted 2026-12-17
+CVE-2026-97048
+# mime/multipart Content-Disposition header held in memory: DoS only (CPU/memory); Grafana is reachable only behind Cloudflare Access/WARP with no anonymous access; no upstream fix yet; remove when upstream rebuilds with Go >= 1.27.5; owner accepted 2026-12-17
+CVE-2026-97049
+# encoding/json error values on malicious input: DoS only (CPU/memory); Grafana is reachable only behind Cloudflare Access/WARP with no anonymous access; no upstream fix yet; remove when upstream rebuilds with Go >= 1.27.5; owner accepted 2026-12-17
+CVE-2026-97050
