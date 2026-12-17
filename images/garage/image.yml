@@ -1,0 +1,11 @@
+description: Garage (S3-compatible object storage) repacked on scratch so Proxmox VE's OCI import accepts its layer
+source: https://git.deuxfleurs.fr/Deuxfleurs/garage
+licence: AGPL-3.0-only
+# renovate: datasource=docker depName=dxflrs/garage versioning=semver extractVersion=^v(?<version>.+)$
+version: 2.6.0
+revision: 1
+# Built for Proxmox VE's OCI import, not to beat upstream: the same binary, so size and memory match.
+gate: report
+compare: docker.io/dxflrs/garage:v{version}
+platforms: [linux/amd64]
+# Garage needs a config file and an RPC secret to start: test/smoke.sh only.
