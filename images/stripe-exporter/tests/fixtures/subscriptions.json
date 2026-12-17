@@ -1,0 +1,23 @@
+[
+  {"id": "sub_1", "status": "active", "currency": "usd", "customer": "cus_alice", "metadata": {"email": "alice@example.com"},
+   "items": {"data": [{"quantity": 1, "price": {"id": "price_basic", "unit_amount": 1000, "currency": "usd", "recurring": {"interval": "month", "interval_count": 1, "usage_type": "licensed"}}}]},
+   "discounts": []},
+  {"id": "sub_2", "status": "active", "currency": "usd", "customer": "cus_bob",
+   "items": {"data": [{"quantity": 1, "price": {"id": "price_pro_year", "unit_amount": 12000, "currency": "usd", "recurring": {"interval": "year", "interval_count": 1, "usage_type": "licensed"}}}]},
+   "discounts": []},
+  {"id": "sub_3", "status": "active", "currency": "usd", "customer": "cus_carol",
+   "items": {"data": [{"quantity": 4, "price": {"id": "price_team", "unit_amount": 500, "currency": "usd", "recurring": {"interval": "month", "interval_count": 1, "usage_type": "licensed"}}}]},
+   "discounts": [{"id": "di_1", "end": null, "coupon": {"id": "cpn_pct", "percent_off": 25.0}}]},
+  {"id": "sub_4", "status": "trialing", "currency": "usd", "customer": "cus_dave",
+   "items": {"data": [{"quantity": 1, "price": {"id": "price_basic", "unit_amount": 1000, "currency": "usd", "recurring": {"interval": "month", "interval_count": 1, "usage_type": "licensed"}}}]},
+   "discounts": []},
+  {"id": "sub_5", "status": "active", "currency": "eur", "customer": "cus_erin",
+   "items": {"data": [{"quantity": 1, "price": {"id": "price_basic_eur", "unit_amount": 2000, "currency": "eur", "recurring": {"interval": "month", "interval_count": 1, "usage_type": "licensed"}}}]},
+   "discounts": []},
+  {"id": "sub_6", "status": "active", "currency": "usd", "customer": "cus_frank",
+   "items": {"data": [{"quantity": 1, "price": {"id": "price_basic", "unit_amount": 1000, "currency": "usd", "recurring": {"interval": "month", "interval_count": 1, "usage_type": "licensed"}}}]},
+   "discounts": [{"id": "di_2", "end": null, "source": {"type": "coupon", "coupon": "cpn_amt"}}]},
+  {"id": "sub_7", "status": "incomplete", "currency": "usd", "customer": "cus_gina",
+   "items": {"data": [{"quantity": 1, "price": {"id": "price_basic", "unit_amount": 1000, "currency": "usd", "recurring": {"interval": "month", "interval_count": 1, "usage_type": "licensed"}}}]},
+   "discounts": []}
+]

@@ -1,0 +1,15 @@
+description: Samples Stripe (MRR, subscriptions by price, daily volume, refunds, fees, disputes) into Prometheus metrics
+source: https://github.com/ecleangg/oci-optimized/tree/main/images/stripe-exporter
+licence: AGPL-3.0-only
+version: 0.1.0
+revision: 1
+gate: report # Our own tool: nothing upstream to compare with.
+platforms: [linux/amd64]
+smoke:
+  port: 9190
+  path: /healthz
+  timeout: 30
+  env:
+    # No Stripe in CI: the first sample fails and is logged; /healthz answers regardless.
+    STRIPE_API_KEY: rk_test_smoke
+    STRIPE_API_BASE: http://127.0.0.1:9
