@@ -1,0 +1,46 @@
+{
+  "github": {
+    "org_url": "https://github.com/ecleangg",
+    "app_client_id": "5291571",
+    "app_installation_id": 170743307,
+    "app_key_file": "/run/secrets/github-app-key",
+    "runner_group": "ci"
+  },
+  "proxmox": {
+    "url": "https://10.63.0.1:8006",
+    "node": "pxve1",
+    "token_file": "/run/secrets/pve-token",
+    "ca_file": "/etc/ci-runner-manager/pve-ca.pem",
+    "server_name": "pxve1",
+    "task_timeout": "5m"
+  },
+  "lxc": {
+    "template_vmid": 9996,
+    "pool": "ci-jobs",
+    "vmid_start": 60000,
+    "vmid_end": 60999,
+    "bridge": "ci",
+    "ipv4_base": "10.103.100.0",
+    "ipv4_prefix": 16,
+    "gateway4": "10.103.0.1",
+    "ipv6_base": "fdec:1e:ca:103:100::",
+    "ipv6_prefix": 64,
+    "gateway6": "fdec:1e:ca:103::1",
+    "cpuunits": 50,
+    "firewall_group": "",
+    "mailbox_ttl": "5m"
+  },
+  "sizes": {
+    "small": {"cores": 4, "memory_mib": 8192},
+    "large": {"cores": 8, "memory_mib": 24576}
+  },
+  "backends": {
+    "linux": {"type": "lxc", "max_total": 6}
+  },
+  "pools": [
+    {"name": "linux-small", "backend": "linux", "size": "small", "labels": ["self-hosted", "linux", "x64", "eclean", "small"], "max_runners": 6},
+    {"name": "linux-large", "backend": "linux", "size": "large", "labels": ["self-hosted", "linux", "x64", "eclean", "large"], "max_runners": 2}
+  ],
+  "reaper": {"interval": "30s", "idle_timeout": "10m", "max_lifetime": "6h"},
+  "listen": {"mailbox": ":8080", "metrics": ":9190"}
+}
