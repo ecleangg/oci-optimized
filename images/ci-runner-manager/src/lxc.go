@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -212,10 +213,6 @@ func (b *lxcBackend) Create(ctx context.Context, jit, sizeLabel string) (string,
 		return "", err
 	}
 	name := runnerName(jit)
-	hostname := name
-	if hostname == "" {
-		hostname = "ci-" + strconv.Itoa(vmid)
-	}
 	node := "/nodes/" + b.px.node + "/lxc/"
 	id := strconv.Itoa(vmid)
 
@@ -224,7 +221,7 @@ func (b *lxcBackend) Create(ctx context.Context, jit, sizeLabel string) (string,
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		defer cancel()
 		b.mail.Forget(v4, v6)
-		if derr := b.Reap(cctx, id); derr != nil {
+		if derr := b.Reap(cctx, id, name); derr != nil && !errors.Is(derr, ErrGuestReplaced) {
 			err = fmt.Errorf("%w (and cleaning up %s failed: %v)", err, id, derr)
 		}
 		return "", err
@@ -232,7 +229,7 @@ func (b *lxcBackend) Create(ctx context.Context, jit, sizeLabel string) (string,
 
 	desc := fmt.Sprintf("%s created=%d runner=%s size=%s", descPrefix, b.now().Unix(), name, sizeLabel)
 	if err := b.px.task(ctx, http.MethodPost, node+strconv.Itoa(tmpl)+"/clone", url.Values{
-		"newid": {id}, "hostname": {hostname}, "pool": {b.cfg.Pool}, "full": {"0"}, "description": {desc},
+		"newid": {id}, "hostname": {cloneHostname(name, vmid)}, "pool": {b.cfg.Pool}, "full": {"0"}, "description": {desc},
 	}); err != nil {
 		return fail(fmt.Errorf("clone: %w", err))
 	}
@@ -264,13 +261,46 @@ func (b *lxcBackend) Create(ctx context.Context, jit, sizeLabel string) (string,
 	return id, nil
 }
 
-func (b *lxcBackend) Reap(ctx context.Context, id string) error {
+// cloneHostname is what a clone is named: its runner, or ci-<vmid> when the runner's name could not be read.
+func cloneHostname(name string, vmid int) string {
+	if name == "" {
+		return "ci-" + strconv.Itoa(vmid)
+	}
+	return name
+}
+
+// lookup reads a guest's hostname, or says it no longer exists.
+func (b *lxcBackend) lookup(ctx context.Context, id string) (host string, gone bool, err error) {
+	var cfg struct {
+		Hostname string `json:"hostname"`
+	}
+	if err := b.px.do(ctx, http.MethodGet, "/nodes/"+b.px.node+"/lxc/"+id+"/config", nil, &cfg); err != nil {
+		if isNotFound(err) {
+			return "", true, nil
+		}
+		return "", false, err
+	}
+	return cfg.Hostname, false, nil
+}
+
+func (b *lxcBackend) Reap(ctx context.Context, id, name string) error {
 	vmid, err := strconv.Atoi(id)
 	if err != nil || vmid < b.cfg.VMIDStart || vmid > b.cfg.VMIDEnd {
 		return fmt.Errorf("%q is not one of the job containers", id)
 	}
 	if v4, v6, err := b.addrs(vmid); err == nil {
 		b.mail.Forget(v4, v6)
+	}
+	// Before every destroy, retries included: a vmid freed by an earlier attempt may be a new job's by now.
+	host, gone, err := b.lookup(ctx, id)
+	if err != nil {
+		return err
+	}
+	if gone {
+		return nil
+	}
+	if want := cloneHostname(name, vmid); host != want {
+		return fmt.Errorf("%w: %s is %q, not %q", ErrGuestReplaced, id, host, want)
 	}
 	node := "/nodes/" + b.px.node + "/lxc/" + id
 	var st struct {
@@ -288,6 +318,12 @@ func (b *lxcBackend) Reap(ctx context.Context, id string) error {
 		}
 	}
 	if err := b.px.task(ctx, http.MethodDelete, node+"?purge=1&destroy-unreferenced-disks=1", nil); err != nil && !isNotFound(err) {
+		// Destroyed, with warnings: the guest being gone is what counts.
+		if isWarnings(err) {
+			if _, gone, lerr := b.lookup(ctx, id); lerr == nil && gone {
+				return nil
+			}
+		}
 		return fmt.Errorf("destroy: %w", err)
 	}
 	return nil

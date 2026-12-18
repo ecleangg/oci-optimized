@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -278,7 +279,12 @@ func (m *Manager) maintain(ctx context.Context) {
 	m.mu.Unlock()
 
 	for _, v := range victims {
-		if err := m.backends[v.r.backend].Reap(ctx, v.r.id); err != nil {
+		err := m.backends[v.r.backend].Reap(ctx, v.r.id, v.r.name)
+		if errors.Is(err, ErrGuestReplaced) {
+			m.log.Warn("runner's guest id was reused, left alone", "runner", v.r.name, "id", v.r.id, "reason", v.reason, "error", err)
+			err = nil
+		}
+		if err != nil {
 			m.log.Error("reap failed", "runner", v.r.name, "id", v.r.id, "reason", v.reason, "error", err)
 			continue
 		}

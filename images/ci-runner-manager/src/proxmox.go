@@ -33,6 +33,17 @@ type apiError struct {
 
 func (e *apiError) Error() string { return fmt.Sprintf("proxmox: %d %s", e.Status, e.Msg) }
 
+// taskError is a task that ended with an exit status other than OK.
+type taskError struct{ ExitStatus string }
+
+func (e *taskError) Error() string { return "proxmox task failed: " + e.ExitStatus }
+
+// isWarnings is a task that did its work but logged warnings ("WARNINGS: 1").
+func isWarnings(err error) bool {
+	var te *taskError
+	return errors.As(err, &te) && strings.HasPrefix(te.ExitStatus, "WARNINGS")
+}
+
 func isNotFound(err error) bool {
 	var ae *apiError
 	if !errors.As(err, &ae) {
@@ -129,7 +140,7 @@ func (p *Proxmox) wait(ctx context.Context, upid string) error {
 		}
 		if st.Status == "stopped" {
 			if st.ExitStatus != "OK" {
-				return fmt.Errorf("proxmox task failed: %s", st.ExitStatus)
+				return &taskError{ExitStatus: st.ExitStatus}
 			}
 			return nil
 		}
