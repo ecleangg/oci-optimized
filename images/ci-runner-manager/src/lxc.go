@@ -233,7 +233,7 @@ func (b *lxcBackend) Create(ctx context.Context, jit, sizeLabel string) (string,
 	}
 
 	desc := fmt.Sprintf("%s created=%d runner=%s size=%s", descPrefix, b.now().Unix(), name, sizeLabel)
-	if err := b.px.task(ctx, http.MethodPost, node+strconv.Itoa(tmpl)+"/clone", url.Values{
+	if err := b.px.clone(ctx, node+strconv.Itoa(tmpl), url.Values{
 		"newid": {id}, "hostname": {cloneHostname(name, vmid)}, "pool": {b.cfg.Pool}, "full": {"0"}, "description": {desc},
 	}); err != nil {
 		return fail(fmt.Errorf("clone: %w", err))
@@ -274,18 +274,13 @@ func cloneHostname(name string, vmid int) string {
 	return name
 }
 
-// lookup reads a guest's hostname, or says it no longer exists.
-func (b *lxcBackend) lookup(ctx context.Context, id string) (host string, gone bool, err error) {
+// lookup reads a guest's hostname, or says it no longer exists (or never did: a clone that failed is outside the pool).
+func (b *lxcBackend) lookup(ctx context.Context, vmid int) (host string, gone bool, err error) {
 	var cfg struct {
 		Hostname string `json:"hostname"`
 	}
-	if err := b.px.do(ctx, http.MethodGet, "/nodes/"+b.px.node+"/lxc/"+id+"/config", nil, &cfg); err != nil {
-		if isNotFound(err) {
-			return "", true, nil
-		}
-		return "", false, err
-	}
-	return cfg.Hostname, false, nil
+	gone, err = b.px.readConfig(ctx, "/nodes/"+b.px.node+"/lxc/"+strconv.Itoa(vmid), b.cfg.Pool, vmid, &cfg)
+	return cfg.Hostname, gone, err
 }
 
 func (b *lxcBackend) Reap(ctx context.Context, id, name string) error {
@@ -297,7 +292,7 @@ func (b *lxcBackend) Reap(ctx context.Context, id, name string) error {
 		b.mail.Forget(v4, v6)
 	}
 	// Before every destroy, retries included: a vmid freed by an earlier attempt may be a new job's by now.
-	host, gone, err := b.lookup(ctx, id)
+	host, gone, err := b.lookup(ctx, vmid)
 	if err != nil {
 		return err
 	}
@@ -325,7 +320,7 @@ func (b *lxcBackend) Reap(ctx context.Context, id, name string) error {
 	if err := b.px.task(ctx, http.MethodDelete, node+"?purge=1&destroy-unreferenced-disks=1", nil); err != nil && !isNotFound(err) {
 		// Destroyed, with warnings: the guest being gone is what counts.
 		if isWarnings(err) {
-			if _, gone, lerr := b.lookup(ctx, id); lerr == nil && gone {
+			if _, gone, lerr := b.lookup(ctx, vmid); lerr == nil && gone {
 				return nil
 			}
 		}
@@ -348,8 +343,8 @@ func (b *lxcBackend) List(ctx context.Context) ([]Instance, error) {
 			Description string `json:"description"`
 		}
 		if err := b.px.do(ctx, http.MethodGet, "/nodes/"+b.px.node+"/lxc/"+in.ID+"/config", nil, &cfg); err != nil {
-			if isNotFound(err) {
-				continue // destroyed since the list
+			if isNotFound(err) || isForbidden(err) {
+				continue // destroyed since the list (the pool's token gets a 403 for it)
 			}
 			return nil, err
 		}

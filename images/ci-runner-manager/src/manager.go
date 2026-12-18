@@ -38,8 +38,8 @@ type poolState struct {
 }
 
 // Manager keeps each pool's runners at what GitHub reports it needs (the scale set's assigned jobs), within the pool
-// cap and the backend's total cap, and reaps what is stuck or orphaned. All backend work happens in run's one
-// goroutine (creates in parallel inside it); the listeners only record state and kick it.
+// cap and the backend's total cap, and reaps what is stuck or orphaned. All backend work starts in run's one
+// goroutine (creates run in parallel beside it); the listeners only record state and kick it.
 type Manager struct {
 	cfg      *Config
 	gh       GitHub
@@ -55,6 +55,8 @@ type Manager struct {
 	rot     int
 	adopted map[string]bool // backends whose guests were adopted at startup
 	kick    chan struct{}
+
+	creating sync.WaitGroup // creates in flight
 }
 
 func NewManager(cfg *Config, gh GitHub, backends map[string]Backend, m *Metrics, log *slog.Logger) *Manager {
@@ -105,12 +107,14 @@ func (m *Manager) jobCompleted(name string) {
 }
 
 // Run drives the backends until ctx ends. Guests are left alone on exit: their jobs finish, and the next start
-// adopts them.
+// adopts them. A pass doesn't wait for its creates (a Windows VM without a spare takes most of a minute): the next
+// pass counts them as runners being created, so a slow create holds up no other pool.
 func (m *Manager) Run(ctx context.Context) {
+	defer m.creating.Wait()
 	t := time.NewTicker(m.cfg.Reaper.Interval.D())
 	defer t.Stop()
 	for {
-		m.Tick(ctx)
+		m.pass(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -120,8 +124,14 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
-// Tick is one pass: reap, then scale. Reaping first frees the capacity the scaling may use.
+// Tick is one pass and the creates it started.
 func (m *Manager) Tick(ctx context.Context) {
+	m.pass(ctx)
+	m.creating.Wait()
+}
+
+// pass reaps, then scales. Reaping first frees the capacity the scaling may use.
+func (m *Manager) pass(ctx context.Context) {
 	m.maintain(ctx)
 	m.reconcile(ctx)
 }
@@ -167,11 +177,10 @@ func (m *Manager) reconcile(ctx context.Context) {
 	}
 	m.mu.Unlock()
 
-	var wg sync.WaitGroup
 	for _, j := range jobs {
-		wg.Add(1)
+		m.creating.Add(1)
 		go func() {
-			defer wg.Done()
+			defer m.creating.Done()
 			if err := m.create(ctx, j.pool, j.ssid, j.name); err != nil {
 				m.log.Error("create runner failed", "pool", j.pool.Name, "runner", j.name, "error", err)
 				m.metrics.createFailed(j.pool.Name)
@@ -185,7 +194,6 @@ func (m *Manager) reconcile(ctx context.Context) {
 			}
 		}()
 	}
-	wg.Wait()
 }
 
 func (m *Manager) create(ctx context.Context, p PoolConfig, ssid int, name string) error {

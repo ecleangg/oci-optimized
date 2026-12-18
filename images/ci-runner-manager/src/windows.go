@@ -170,8 +170,8 @@ func (b *windowsBackend) scan(ctx context.Context) (all []pveResource, ours []wi
 			Tags        string `json:"tags"`
 		}
 		if err := b.px.do(ctx, http.MethodGet, b.qemu(r.VMID)+"/config", nil, &cfg); err != nil {
-			if isNotFound(err) {
-				continue // destroyed since the list
+			if isNotFound(err) || isForbidden(err) {
+				continue // destroyed since the list (the pool's token gets a 403 for it)
 			}
 			return nil, nil, err
 		}
@@ -326,7 +326,7 @@ func (b *windowsBackend) build(ctx context.Context, tmpl, vmid, lane int, size, 
 	if err != nil {
 		return err
 	}
-	if err := b.px.task(ctx, http.MethodPost, b.qemu(tmpl)+"/clone", url.Values{
+	if err := b.px.clone(ctx, b.qemu(tmpl), url.Values{
 		"newid": {id}, "name": {name}, "full": {"0"}, "pool": {b.cfg.Pool}, "description": {b.describe(runner, size, tmpl, role)},
 	}); err != nil {
 		return b.cleanup(ctx, vmid, name, fmt.Errorf("clone: %w", err))
@@ -463,10 +463,7 @@ func (b *windowsBackend) destroy(ctx context.Context, vmid int, name string, spa
 		Tags        string `json:"tags"`
 		SCSI1       string `json:"scsi1"`
 	}
-	if err := b.px.do(ctx, http.MethodGet, q+"/config", nil, &cfg); err != nil {
-		if isNotFound(err) {
-			return nil
-		}
+	if gone, err := b.px.readConfig(ctx, q, b.cfg.Pool, vmid, &cfg); gone || err != nil {
 		return err
 	}
 	if cfg.Name != name {
@@ -503,7 +500,7 @@ func (b *windowsBackend) destroy(ctx context.Context, vmid int, name string, spa
 	if err := b.px.task(ctx, http.MethodDelete, q+"?purge=1&destroy-unreferenced-disks=1", nil); err != nil && !isNotFound(err) {
 		if isWarnings(err) {
 			var c struct{}
-			if lerr := b.px.do(ctx, http.MethodGet, q+"/config", nil, &c); isNotFound(lerr) {
+			if gone, lerr := b.px.readConfig(ctx, q, b.cfg.Pool, vmid, &c); lerr == nil && gone {
 				return nil
 			}
 		}

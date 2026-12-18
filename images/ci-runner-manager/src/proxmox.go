@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,6 +25,7 @@ type Proxmox struct {
 	hc          *http.Client
 	taskTimeout time.Duration
 	poll        time.Duration
+	clones      sync.Map // template path -> *sync.Mutex: one clone of a template at a time
 }
 
 type apiError struct {
@@ -51,6 +53,26 @@ func isNotFound(err error) bool {
 	}
 	// A missing guest is a 500 "Configuration file ... does not exist" (or a 404 from a proxy).
 	return ae.Status == http.StatusNotFound || strings.Contains(ae.Msg, "does not exist")
+}
+
+// isForbidden is a 403: the token's role does not reach the path. The token is limited to the job pool, so a guest
+// outside it (one that does not exist included) answers 403, not "does not exist".
+func isForbidden(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && ae.Status == http.StatusForbidden
+}
+
+// isLocked is a change Proxmox refused because the guest holds a lock ("CT is locked (disk)", "VM is locked (clone)").
+func isLocked(err error) bool {
+	var ae *apiError
+	var te *taskError
+	switch {
+	case errors.As(err, &ae):
+		return strings.Contains(ae.Msg, "is locked")
+	case errors.As(err, &te):
+		return strings.Contains(te.ExitStatus, "is locked")
+	}
+	return false
 }
 
 // NewProxmox verifies the server against the cluster's CA (the PVE certificate's SANs carry the host's names,
@@ -150,4 +172,65 @@ func (p *Proxmox) wait(ctx context.Context, upid string) error {
 		case <-time.After(p.poll):
 		}
 	}
+}
+
+// clone makes a linked clone of the template at tmpl (/nodes/<node>/lxc/<vmid> or .../qemu/<vmid>) and waits for it.
+// Proxmox locks the template while it clones it, so a second clone of it at that moment fails "CT is locked (disk)":
+// clones of one template take turns (about a second each), and one that still finds it locked (an operator's clone, a
+// backup) tries once more after a moment. Clones of different templates don't wait for each other.
+func (p *Proxmox) clone(ctx context.Context, tmpl string, form url.Values) error {
+	v, _ := p.clones.LoadOrStore(tmpl, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+	err := p.task(ctx, http.MethodPost, tmpl+"/clone", form)
+	if !isLocked(err) {
+		return err
+	}
+	select {
+	case <-ctx.Done():
+		return err
+	case <-time.After(3 * p.poll):
+	}
+	return p.task(ctx, http.MethodPost, tmpl+"/clone", form)
+}
+
+// inPool says whether a guest is a member of the pool.
+func (p *Proxmox) inPool(ctx context.Context, pool string, vmid int) (bool, error) {
+	var out struct {
+		Members []struct {
+			VMID int `json:"vmid"`
+		} `json:"members"`
+	}
+	if err := p.do(ctx, http.MethodGet, "/pools/"+url.PathEscape(pool), nil, &out); err != nil {
+		return false, err
+	}
+	for _, m := range out.Members {
+		if m.VMID == vmid {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// readConfig reads the config of the guest at path (/nodes/<node>/lxc/<vmid> or .../qemu/<vmid>) into out. gone is a
+// guest that does not exist, or one outside the pool whose config the token may not read (a 403): a clone that failed
+// before it was made leaves nothing, and a guest outside the pool is not the manager's to destroy.
+func (p *Proxmox) readConfig(ctx context.Context, path, pool string, vmid int, out any) (gone bool, err error) {
+	err = p.do(ctx, http.MethodGet, path+"/config", nil, out)
+	switch {
+	case err == nil:
+		return false, nil
+	case isNotFound(err):
+		return true, nil
+	case isForbidden(err):
+		in, perr := p.inPool(ctx, pool, vmid)
+		if perr != nil {
+			return false, fmt.Errorf("%w (and reading pool %s failed: %v)", err, pool, perr)
+		}
+		if !in {
+			return true, nil
+		}
+	}
+	return false, err
 }

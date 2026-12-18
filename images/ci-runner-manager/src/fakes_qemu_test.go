@@ -78,6 +78,9 @@ func (f *fakePVE) qemuLocked(w http.ResponseWriter, r *http.Request, parts []str
 	bad := func(format string, a ...any) {
 		http.Error(w, fmt.Sprintf(format, a...), http.StatusInternalServerError)
 	}
+	if f.denied(w, id, vm != nil) {
+		return
+	}
 	switch {
 	case rest == "clone" && r.Method == http.MethodPost:
 		f.cloned = append(f.cloned, id)
@@ -88,6 +91,11 @@ func (f *fakePVE) qemuLocked(w http.ResponseWriter, r *http.Request, parts []str
 		}
 		if f.vms[newid] != nil || f.cts[newid] != nil {
 			bad("unable to create VM %d: config file already exists", newid)
+			return
+		}
+		upid, refused := f.lockClone(id, "VM")
+		if refused != "" {
+			bad("%s", refused)
 			return
 		}
 		c := &fakeVM{status: "stopped", cfg: map[string]string{
@@ -103,7 +111,7 @@ func (f *fakePVE) qemuLocked(w http.ResponseWriter, r *http.Request, parts []str
 		}
 		c.rules = append([]url.Values(nil), vm.rules...)
 		f.vms[newid] = c
-		f.reply(w, "UPID:pve1:qmclone")
+		f.reply(w, upid)
 	case vm == nil:
 		bad("Configuration file 'nodes/pve1/qemu-server/%d.conf' does not exist", id)
 	case rest == "config" && r.Method == http.MethodGet:
