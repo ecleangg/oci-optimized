@@ -226,3 +226,92 @@ func TestWindowsStub(t *testing.T) {
 		t.Errorf("List = %v, %v", ins, err)
 	}
 }
+
+func TestLXCClonesTheCurrentTemplate(t *testing.T) {
+	b, f, _ := newTestLXC(t)
+	if _, err := b.Create(context.Background(), jitFor("p-00000000"), "small"); err != nil {
+		t.Fatal(err)
+	}
+	// The weekly rebuild moves the tag to the other slot: the next clone follows it.
+	f.cts[9996].cfg["tags"] = ""
+	f.cts[9997].cfg["tags"] = "ci-current"
+	if _, err := b.Create(context.Background(), jitFor("p-11111111"), "small"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.cloned) != 2 || f.cloned[0] != 9996 || f.cloned[1] != 9997 {
+		t.Errorf("clones came from %v, want 9996 then 9997", f.cloned)
+	}
+	// Tags are a list: the current one can sit among others.
+	f.cts[9997].cfg["tags"] = "ci;ci-current;weekly"
+	if _, err := b.Create(context.Background(), jitFor("p-22222222"), "small"); err != nil {
+		t.Errorf("tag among others: %v", err)
+	}
+}
+
+func TestLXCRefusesAnAmbiguousTemplate(t *testing.T) {
+	for name, mutate := range map[string]func(f *fakePVE){
+		"no template tagged":   func(f *fakePVE) { f.cts[9996].cfg["tags"] = "" },
+		"two templates tagged": func(f *fakePVE) { f.cts[9997].cfg["tags"] = "ci-current" },
+		"tagged but not a template": func(f *fakePVE) {
+			f.cts[9996].cfg["template"] = "0"
+			f.cts[9996].cfg["tags"] = "ci-current"
+		},
+		"a similar tag":             func(f *fakePVE) { f.cts[9996].cfg["tags"] = "ci-current-old" },
+		"template outside the pool": func(f *fakePVE) { f.cts[9996].cfg["pool"] = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, f, mail := newTestLXC(t)
+			mutate(f)
+			if _, err := b.Create(context.Background(), jitFor("p-00000000"), "small"); err == nil {
+				t.Fatal("Create succeeded")
+			}
+			if len(f.ids()) != 0 || len(f.cloned) != 0 {
+				t.Errorf("a clone was made: %v %v", f.ids(), f.cloned)
+			}
+			if code, _ := fetchJIT(mail, "10.103.100.1:1"); code != 404 {
+				t.Error("a JIT config was deposited")
+			}
+		})
+	}
+}
+
+func TestLXCSetsNoMountOfItsOwn(t *testing.T) {
+	b, f, _ := newTestLXC(t)
+	if _, err := b.Create(context.Background(), jitFor("p-00000000"), "small"); err != nil {
+		t.Fatal(err)
+	}
+	for k := range f.cts[60000].cfg {
+		if strings.HasPrefix(k, "mp") || strings.HasPrefix(k, "lxc") || k == "features" {
+			t.Errorf("the manager set %s: mounts, features and raw keys are the template's", k)
+		}
+	}
+}
+
+// What the template's ci-runner.service relies on: GET /jit from the clone's own address, a 404 until the manager
+// has a config for it (the unit retries), no credentials, the config released once.
+func TestJITEndpointContract(t *testing.T) {
+	m := NewMailbox(time.Minute)
+	if code, _ := fetchJIT(m, "10.103.100.1:5555"); code != 404 {
+		t.Errorf("before the config exists: %d, want 404 so the unit retries", code)
+	}
+	m.Deposit("jit-body", netip.MustParseAddr("10.103.100.1"), netip.MustParseAddr("fdec:1e:ca:103:100::1"))
+	req := httptest.NewRequest(http.MethodGet, "/jit", nil)
+	req.RemoteAddr = "10.103.100.1:5556"
+	rec := httptest.NewRecorder()
+	m.Handler().ServeHTTP(rec, req) // no Authorization header: the source address is the identity
+	if rec.Code != 200 || rec.Body.String() != "jit-body" || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("fetch: %d %q %v", rec.Code, rec.Body.String(), rec.Header())
+	}
+	if code, _ := fetchJIT(m, "10.103.100.1:5557"); code != 404 {
+		t.Errorf("second fetch: %d, want 404", code)
+	}
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		rq := httptest.NewRequest(method, "/jit", nil)
+		rq.RemoteAddr = "10.103.100.1:1"
+		rc := httptest.NewRecorder()
+		m.Handler().ServeHTTP(rc, rq)
+		if rc.Code == 200 {
+			t.Errorf("%s /jit answered 200", method)
+		}
+	}
+}

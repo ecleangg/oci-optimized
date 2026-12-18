@@ -20,13 +20,14 @@ import (
 
 // fakePVE is a Proxmox VE API for one node: the endpoints the manager uses, with their task ids, and nothing else.
 type fakePVE struct {
-	t     *testing.T
-	mu    sync.Mutex
-	cts   map[int]*fakeCT
-	calls []string
-	fail  map[string]bool // "METHOD /path-suffix" -> answer 500
-	srv   *httptest.Server
-	auth  string
+	t      *testing.T
+	mu     sync.Mutex
+	cts    map[int]*fakeCT
+	calls  []string
+	fail   map[string]bool // "METHOD /path-suffix" -> answer 500
+	srv    *httptest.Server
+	auth   string
+	cloned []int // the template each clone came from
 }
 
 type fakeCT struct {
@@ -38,8 +39,9 @@ type fakeCT struct {
 
 func newFakePVE(t *testing.T) *fakePVE {
 	f := &fakePVE{t: t, cts: map[int]*fakeCT{}, fail: map[string]bool{}}
-	// The golden template: in the pool, as the real one must be.
-	f.cts[9996] = &fakeCT{status: "stopped", cfg: map[string]string{"template": "1"}}
+	// Two template slots, both in the pool as the template build leaves them; 9996 is the current one.
+	f.cts[9996] = &fakeCT{status: "stopped", cfg: map[string]string{"template": "1", "tags": "ci-current", "pool": "ci-jobs"}}
+	f.cts[9997] = &fakeCT{status: "stopped", cfg: map[string]string{"template": "1", "tags": "", "pool": "ci-jobs"}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -76,12 +78,23 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if r.URL.Path == "/api2/json/pools/ci-jobs" {
+		var members []map[string]any
+		for id, c := range f.cts {
+			if c.cfg["pool"] == "ci-jobs" {
+				members = append(members, map[string]any{"vmid": id, "type": "lxc"})
+			}
+		}
+		f.reply(w, map[string]any{"members": members})
+		return
+	}
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	switch {
 	case path == "/lxc" && r.Method == http.MethodGet:
 		var out []map[string]any
 		for id, c := range f.cts {
-			out = append(out, map[string]any{"vmid": id, "name": c.cfg["hostname"], "status": c.status})
+			tmpl, _ := strconv.Atoi(c.cfg["template"])
+			out = append(out, map[string]any{"vmid": id, "name": c.cfg["hostname"], "status": c.status, "template": tmpl, "tags": c.cfg["tags"]})
 		}
 		f.reply(w, out)
 	case len(parts) >= 3 && parts[0] == "tasks":
@@ -137,6 +150,7 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *fakePVE) cloneLocked(w http.ResponseWriter, tmpl int, form url.Values) {
+	f.cloned = append(f.cloned, tmpl)
 	if f.cts[tmpl] == nil || f.cts[tmpl].cfg["template"] != "1" {
 		http.Error(w, "not a template", http.StatusInternalServerError)
 		return
@@ -172,7 +186,7 @@ func testPX(f *fakePVE) *Proxmox {
 
 func testLXCConfig() LXCConfig {
 	return LXCConfig{
-		TemplateVMID: 9996, Pool: "ci-jobs", VMIDStart: 60000, VMIDEnd: 60999, Bridge: "ci",
+		TemplateTag: "ci-current", Pool: "ci-jobs", VMIDStart: 60000, VMIDEnd: 60999, Bridge: "ci",
 		IPv4Base: "10.103.100.0", IPv4Prefix: 16, Gateway4: "10.103.0.1",
 		IPv6Base: "fdec:1e:ca:103:100::", IPv6Prefix: 64, Gateway6: "fdec:1e:ca:103::1",
 		CPUUnits: 50, MailboxTTL: Duration(time.Minute),

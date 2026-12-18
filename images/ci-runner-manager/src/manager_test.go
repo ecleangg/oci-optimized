@@ -396,7 +396,7 @@ func writeConfig(t *testing.T, body string) string {
 const goodConfig = `{
  "github": {"org_url": "https://github.com/ecleangg", "app_client_id": "1", "app_installation_id": 2, "app_key_file": "/k"},
  "proxmox": {"url": "https://h:8006", "node": "n", "token_file": "/t"},
- "lxc": {"template_vmid": 9996, "pool": "ci-jobs", "vmid_start": 60000, "vmid_end": 60999, "bridge": "ci",
+ "lxc": {"template_tag": "ci-current", "pool": "ci-jobs", "vmid_start": 60000, "vmid_end": 60999, "bridge": "ci",
    "ipv4_base": "10.103.100.0", "ipv4_prefix": 16, "gateway4": "10.103.0.1",
    "ipv6_base": "fdec:1e:ca:103:100::", "ipv6_prefix": 64, "gateway6": "fdec:1e:ca:103::1", "cpuunits": 50},
  "sizes": {"small": {"cores": 4, "memory_mib": 8192}},

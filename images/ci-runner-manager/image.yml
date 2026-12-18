@@ -1,7 +1,7 @@
 description: Runs the CI's ephemeral runners from GitHub's runner scale sets, one job container per job, cloned through the Proxmox API
 source: https://github.com/ecleangg/oci-optimized/tree/main/images/ci-runner-manager
 licence: AGPL-3.0-only
-version: 0.1.0
+version: 0.2.0
 revision: 1
 gate: report # Our own tool: nothing upstream to compare with.
 platforms: [linux/amd64]

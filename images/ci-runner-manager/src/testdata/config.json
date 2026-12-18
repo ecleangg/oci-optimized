@@ -15,7 +15,7 @@
     "task_timeout": "5m"
   },
   "lxc": {
-    "template_vmid": 9996,
+    "template_tag": "ci-current",
     "pool": "ci-jobs",
     "vmid_start": 60000,
     "vmid_end": 60999,
