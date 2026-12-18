@@ -10,5 +10,5 @@ type windowsBackend struct{}
 func (windowsBackend) Create(context.Context, string, string) (string, error) {
 	return "", ErrNotImplemented
 }
-func (windowsBackend) Reap(context.Context, string) error       { return ErrNotImplemented }
-func (windowsBackend) List(context.Context) ([]Instance, error) { return nil, nil }
+func (windowsBackend) Reap(context.Context, string, string) error { return ErrNotImplemented }
+func (windowsBackend) List(context.Context) ([]Instance, error)   { return nil, nil }

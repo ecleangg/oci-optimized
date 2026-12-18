@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -151,19 +152,19 @@ func TestLXCReapAndList(t *testing.T) {
 	if ins[0].ID != "60000" || ins[0].Name != "linux-small-0a1b2c3d" || ins[0].Created.Unix() != 1_800_000_000 {
 		t.Errorf("instance = %+v", ins[0])
 	}
-	if err := b.Reap(context.Background(), "60000"); err != nil {
+	if err := b.Reap(context.Background(), "60000", "linux-small-0a1b2c3d"); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.ids()) != 0 {
 		t.Error("the guest is still there")
 	}
 	// Again: a guest that is gone is not an error.
-	if err := b.Reap(context.Background(), "60000"); err != nil {
+	if err := b.Reap(context.Background(), "60000", "linux-small-0a1b2c3d"); err != nil {
 		t.Errorf("second Reap: %v", err)
 	}
 	// Never outside the job range, whatever it is asked.
 	for _, id := range []string{"5020", "59999", "61000", "x"} {
-		if err := b.Reap(context.Background(), id); err == nil {
+		if err := b.Reap(context.Background(), id, ""); err == nil {
 			t.Errorf("Reap(%s) was allowed", id)
 		}
 	}
@@ -313,5 +314,53 @@ func TestJITEndpointContract(t *testing.T) {
 		if rc.Code == 200 {
 			t.Errorf("%s /jit answered 200", method)
 		}
+	}
+}
+
+func TestLXCReapLeavesAReusedVMIDAlone(t *testing.T) {
+	b, f, _ := newTestLXC(t)
+	ctx := context.Background()
+	if _, err := b.Create(ctx, jitFor("linux-large-a5a85db1"), "large"); err != nil {
+		t.Fatal(err)
+	}
+	// The guest goes away by other means and its vmid is given to the next job.
+	delete(f.cts, 60000)
+	if _, err := b.Create(ctx, jitFor("linux-small-a452f2f0"), "small"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Reap(ctx, "60000", "linux-large-a5a85db1"); !errors.Is(err, ErrGuestReplaced) {
+		t.Fatalf("Reap = %v, want ErrGuestReplaced", err)
+	}
+	if n := f.count("DELETE"); n != 0 {
+		t.Errorf("%d destroys", n)
+	}
+	if f.count("POST /lxc/60000/status/stop") != 0 || f.cts[60000] == nil || f.cts[60000].status != "running" {
+		t.Error("the new job's guest was touched")
+	}
+	// Its own runner still can.
+	if err := b.Reap(ctx, "60000", "linux-small-a452f2f0"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.ids()) != 0 {
+		t.Error("the guest is still there")
+	}
+}
+
+func TestLXCReapDestroyWithWarnings(t *testing.T) {
+	b, f, _ := newTestLXC(t)
+	ctx := context.Background()
+	if _, err := b.Create(ctx, jitFor("linux-small-0a1b2c3d"), "small"); err != nil {
+		t.Fatal(err)
+	}
+	f.destroyWarns, f.destroyKeeps = true, true
+	if err := b.Reap(ctx, "60000", "linux-small-0a1b2c3d"); err == nil || !isWarnings(err) {
+		t.Fatalf("warnings with the guest still there: %v", err)
+	}
+	f.destroyKeeps = false
+	if err := b.Reap(ctx, "60000", "linux-small-0a1b2c3d"); err != nil {
+		t.Fatalf("warnings with the guest gone: %v", err)
+	}
+	if len(f.ids()) != 0 {
+		t.Error("the guest is still there")
 	}
 }

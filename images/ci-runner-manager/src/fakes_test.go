@@ -28,6 +28,9 @@ type fakePVE struct {
 	srv    *httptest.Server
 	auth   string
 	cloned []int // the template each clone came from
+
+	destroyWarns bool // a destroy ends "WARNINGS: 1" (the guest is gone unless destroyKeeps)
+	destroyKeeps bool
 }
 
 type fakeCT struct {
@@ -98,7 +101,11 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		f.reply(w, out)
 	case len(parts) >= 3 && parts[0] == "tasks":
-		f.reply(w, map[string]string{"status": "stopped", "exitstatus": "OK"})
+		exit := "OK"
+		if strings.Contains(parts[1], "destroy-warn") {
+			exit = "WARNINGS: 1"
+		}
+		f.reply(w, map[string]string{"status": "stopped", "exitstatus": exit})
 	case len(parts) >= 2 && parts[0] == "lxc":
 		id, _ := strconv.Atoi(parts[1])
 		ct := f.cts[id]
@@ -109,7 +116,7 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 		case ct == nil:
 			http.Error(w, fmt.Sprintf("Configuration file 'nodes/pve1/lxc/%d.conf' does not exist", id), http.StatusInternalServerError)
 		case rest == "config" && r.Method == http.MethodGet:
-			f.reply(w, map[string]string{"description": ct.cfg["description"]})
+			f.reply(w, map[string]string{"description": ct.cfg["description"], "hostname": ct.cfg["hostname"]})
 		case rest == "config" && r.Method == http.MethodPut:
 			for k := range form {
 				ct.cfg[k] = form.Get(k)
@@ -137,8 +144,14 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "CT is running", http.StatusInternalServerError)
 				return
 			}
-			delete(f.cts, id)
-			f.reply(w, "UPID:pve1:destroy")
+			upid := "UPID:pve1:destroy"
+			if f.destroyWarns {
+				upid += "-warn"
+			}
+			if !f.destroyKeeps {
+				delete(f.cts, id)
+			}
+			f.reply(w, upid)
 		default:
 			f.t.Errorf("fake PVE: unexpected %s %s", r.Method, path)
 			http.NotFound(w, r)
@@ -261,7 +274,7 @@ func (b *memBackend) Create(_ context.Context, jit, size string) (string, error)
 	return id, nil
 }
 
-func (b *memBackend) Reap(_ context.Context, id string) error {
+func (b *memBackend) Reap(_ context.Context, id, _ string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.reapErr != nil {

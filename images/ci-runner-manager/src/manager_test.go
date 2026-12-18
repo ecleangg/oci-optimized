@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -303,6 +304,68 @@ func TestFailedListOrReapIsRetried(t *testing.T) {
 	r.m.Tick(ctx)
 	if r.be.count() != 0 || len(r.names(t)) != 0 {
 		t.Errorf("never reaped: %d guests", r.be.count())
+	}
+}
+
+// lxcRig is a manager over the real LXC backend and the fake Proxmox API.
+func lxcRig(t *testing.T) (*Manager, *fakePVE, *testClock) {
+	t.Helper()
+	f := newFakePVE(t)
+	ck := &testClock{t: time.Unix(1_800_000_000, 0)}
+	be := NewLXCBackend(testPX(f), testLXCConfig(), testSizes, NewMailbox(time.Minute))
+	m := NewManager(testConfig(), &fakeGitHub{}, map[string]Backend{"linux": be, "windows": windowsBackend{}}, NewMetrics(), quietLog())
+	m.now = ck.now
+	m.setScaleSet("linux-small", 100)
+	return m, f, ck
+}
+
+func TestIdleReapWithDestroyWarningsCountsOnce(t *testing.T) {
+	m, f, ck := lxcRig(t)
+	ctx := context.Background()
+	m.setAssigned("linux-small", 1)
+	m.Tick(ctx)
+	f.destroyWarns = true // the destroy task ends "WARNINGS: 1" but the guest is gone
+	ck.advance(11 * time.Minute)
+	m.setAssigned("linux-small", 0)
+	m.Tick(ctx)
+	m.Tick(ctx)
+	if n := f.count("DELETE"); n != 1 {
+		t.Errorf("%d destroys, want 1", n)
+	}
+	if got := m.metrics.reapedTotal["idle"]; got != 1 {
+		t.Errorf("idle reaps = %d, want 1", got)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.runners) != 0 || len(f.ids()) != 0 {
+		t.Errorf("runners %v, guests %v", m.runners, f.ids())
+	}
+}
+
+func TestReapOfReusedIDIsNotRetriedAndLeavesTheNewGuest(t *testing.T) {
+	m, f, ck := lxcRig(t)
+	ctx := context.Background()
+	m.setAssigned("linux-small", 1)
+	m.Tick(ctx)
+	ck.advance(11 * time.Minute)
+	// Our guest vanishes and a later job's takes its vmid.
+	f.mu.Lock()
+	f.cts[60000].cfg["hostname"] = "linux-small-a452f2f0"
+	f.cts[60000].cfg["description"] = fmt.Sprintf("%s created=%d runner=linux-small-a452f2f0 size=small", descPrefix, ck.now().Unix())
+	f.mu.Unlock()
+	m.setAssigned("linux-small", 0)
+	m.Tick(ctx)
+	m.Tick(ctx)
+	if f.count("DELETE") != 0 || f.count("POST /lxc/60000/status/stop") != 0 {
+		t.Error("the new guest was touched")
+	}
+	if got := m.metrics.reapedTotal["idle"]; got != 1 {
+		t.Errorf("idle reaps = %d, want 1", got)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.runners) != 0 || f.cts[60000] == nil {
+		t.Errorf("runners %v, guest %v", m.runners, f.cts[60000])
 	}
 }
 
