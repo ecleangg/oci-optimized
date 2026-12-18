@@ -32,6 +32,34 @@ type fakePVE struct {
 
 	destroyWarns bool // a destroy ends "WARNINGS: 1" (the guest is gone unless destroyKeeps)
 	destroyKeeps bool
+
+	// As Proxmox, a template is locked while a clone of it runs: its task reports running cloneBusy times, and another
+	// clone of the template meanwhile is refused "is locked". extLocks refuses that many clones as locked by someone else.
+	cloneBusy int
+	extLocks  int
+	locked    map[int]int // template -> status polls left
+	// poolToken answers as the manager's pool-scoped token: a guest that does not exist is a 403, as is one in forbid.
+	poolToken bool
+	forbid    map[int]bool
+}
+
+// lockClone starts a clone of tmpl, or says why it can't.
+func (f *fakePVE) lockClone(tmpl int, what string) (upid string, refused string) {
+	if _, ok := f.locked[tmpl]; ok || f.extLocks > 0 {
+		f.extLocks = max(f.extLocks-1, 0)
+		return "", what + " is locked (disk)"
+	}
+	f.locked[tmpl] = f.cloneBusy
+	return fmt.Sprintf("UPID:pve1:clone-%d", tmpl), ""
+}
+
+// denied answers 403 for a guest the pool's token may not see; true when it did.
+func (f *fakePVE) denied(w http.ResponseWriter, id int, exists bool) bool {
+	if f.forbid[id] || (f.poolToken && !exists) {
+		http.Error(w, fmt.Sprintf("Permission check failed (/vms/%d, VM.Audit)", id), http.StatusForbidden)
+		return true
+	}
+	return false
 }
 
 type fakeCT struct {
@@ -42,7 +70,7 @@ type fakeCT struct {
 }
 
 func newFakePVE(t *testing.T) *fakePVE {
-	f := &fakePVE{t: t, cts: map[int]*fakeCT{}, fail: map[string]bool{}}
+	f := &fakePVE{t: t, cts: map[int]*fakeCT{}, fail: map[string]bool{}, locked: map[int]int{}, forbid: map[int]bool{}}
 	// Two template slots, both in the pool as the template build leaves them; 9996 is the current one.
 	f.cts[9996] = &fakeCT{status: "stopped", cfg: map[string]string{"template": "1", "tags": "ci-current", "pool": "ci-jobs"}}
 	f.cts[9997] = &fakeCT{status: "stopped", cfg: map[string]string{"template": "1", "tags": "", "pool": "ci-jobs"}}
@@ -90,6 +118,11 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 				members = append(members, map[string]any{"vmid": id, "type": "lxc"})
 			}
 		}
+		for id, v := range f.vms {
+			if v.cfg["pool"] == "ci-jobs" {
+				members = append(members, map[string]any{"vmid": id, "type": "qemu"})
+			}
+		}
 		f.reply(w, map[string]any{"members": members})
 		return
 	}
@@ -113,11 +146,23 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(parts[1], "destroy-warn") {
 			exit = "WARNINGS: 1"
 		}
+		if n, ok := strings.CutPrefix(parts[1], "UPID:pve1:clone-"); ok {
+			tmpl, _ := strconv.Atoi(n)
+			if f.locked[tmpl] > 0 {
+				f.locked[tmpl]--
+				f.reply(w, map[string]string{"status": "running"})
+				return
+			}
+			delete(f.locked, tmpl)
+		}
 		f.reply(w, map[string]string{"status": "stopped", "exitstatus": exit})
 	case len(parts) >= 2 && parts[0] == "lxc":
 		id, _ := strconv.Atoi(parts[1])
 		ct := f.cts[id]
 		rest := strings.Join(parts[min(2, len(parts)):], "/")
+		if f.denied(w, id, ct != nil) {
+			return
+		}
 		switch {
 		case rest == "clone" && r.Method == http.MethodPost:
 			f.cloneLocked(w, id, form)
@@ -181,10 +226,15 @@ func (f *fakePVE) cloneLocked(w http.ResponseWriter, tmpl int, form url.Values) 
 		http.Error(w, "CT already exists", http.StatusInternalServerError)
 		return
 	}
+	upid, refused := f.lockClone(tmpl, "CT")
+	if refused != "" {
+		http.Error(w, refused, http.StatusInternalServerError)
+		return
+	}
 	f.cts[id] = &fakeCT{status: "stopped", cfg: map[string]string{
 		"hostname": form.Get("hostname"), "description": form.Get("description"), "pool": form.Get("pool"), "full": form.Get("full"),
 	}}
-	f.reply(w, "UPID:pve1:clone")
+	f.reply(w, upid)
 }
 
 func (f *fakePVE) ids() []int {
