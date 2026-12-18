@@ -63,16 +63,18 @@ func run(cfg *Config, log *slog.Logger) error {
 		return err
 	}
 	mail := NewMailbox(cfg.LXC.MailboxTTL.D())
+	metrics := NewMetrics()
 	backends := map[string]Backend{}
 	for name, b := range cfg.Backends {
 		switch b.Type {
 		case "lxc":
 			backends[name] = NewLXCBackend(px, cfg.LXC, cfg.Sizes, mail)
 		case "windows":
-			backends[name] = windowsBackend{}
+			// A spare that can't be made counts as a create failure of the pseudo-pool <backend>-spare.
+			backends[name] = NewWindowsBackend(px, cfg.Windows, cfg.Sizes, log.With("backend", name),
+				func() { metrics.createFailed(name + "-spare") })
 		}
 	}
-	metrics := NewMetrics()
 	m := NewManager(cfg, gh, backends, metrics, log)
 
 	var servers []*http.Server

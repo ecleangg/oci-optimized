@@ -32,6 +32,7 @@ type Config struct {
 	GitHub   GitHubConfig             `json:"github"`
 	Proxmox  ProxmoxConfig            `json:"proxmox"`
 	LXC      LXCConfig                `json:"lxc"`
+	Windows  WindowsConfig            `json:"windows"`
 	Sizes    map[string]SizeConfig    `json:"sizes"`
 	Backends map[string]BackendConfig `json:"backends"`
 	Pools    []PoolConfig             `json:"pools"`
@@ -72,6 +73,29 @@ type LXCConfig struct {
 	CPUUnits      int      `json:"cpuunits"`
 	FirewallGroup string   `json:"firewall_group"`
 	MailboxTTL    Duration `json:"mailbox_ttl"`
+}
+
+// WindowsConfig describes the Windows job VMs (P8-4, infra's docs/runbooks/ci-windows.md): linked clones of the Packer
+// template, one job each, a persistent cache disk per lane and one warm spare. The vmid range and the address mapping
+// are the Linux containers' (the two share them: Linux takes the lowest free vmid, Windows the highest).
+type WindowsConfig struct {
+	TemplateTag   string   `json:"template_tag"` // tags the one current template (default ci-windows-current)
+	Pool          string   `json:"pool"`
+	VMIDStart     int      `json:"vmid_start"`
+	VMIDEnd       int      `json:"vmid_end"`
+	IPv4Base      string   `json:"ipv4_base"`
+	IPv4Prefix    int      `json:"ipv4_prefix"`
+	Gateway4      string   `json:"gateway4"`
+	IPv6Base      string   `json:"ipv6_base"`
+	IPv6Prefix    int      `json:"ipv6_prefix"`
+	Gateway6      string   `json:"gateway6"`
+	DNS           []string `json:"dns"`
+	CPUUnits      int      `json:"cpuunits"`
+	FirewallGroup string   `json:"firewall_group"`
+	LaneHolders   []int    `json:"lane_holders"` // stopped VMs that own the lanes' cache disks (scsi0) between jobs
+	SpareSize     string   `json:"spare_size"`   // the warm spare's size; "" keeps none
+	SpareMaxAge   Duration `json:"spare_max_age"`
+	AgentTimeout  Duration `json:"agent_timeout"` // a new clone's boot, until its guest agent answers
 }
 
 type SizeConfig struct {
@@ -127,6 +151,15 @@ func (c *Config) defaults() {
 	}
 	if c.LXC.TemplateTag == "" {
 		c.LXC.TemplateTag = "ci-current"
+	}
+	if c.Windows.TemplateTag == "" {
+		c.Windows.TemplateTag = "ci-windows-current"
+	}
+	if c.Windows.SpareMaxAge == 0 {
+		c.Windows.SpareMaxAge = Duration(8 * time.Hour)
+	}
+	if c.Windows.AgentTimeout == 0 {
+		c.Windows.AgentTimeout = Duration(7 * time.Minute)
 	}
 	if c.LXC.MailboxTTL == 0 {
 		c.LXC.MailboxTTL = Duration(5 * time.Minute)
@@ -205,6 +238,37 @@ func (c *Config) Validate() error {
 			l.IPv4Base == "" || l.Gateway4 == "" || l.IPv6Base == "" || l.Gateway6 == "" ||
 			l.IPv4Prefix == 0 || l.IPv6Prefix == 0 {
 			bad("lxc: pool, vmid_start/end, bridge, both address ranges, prefixes and gateways are required")
+		}
+	}
+	if c.hasBackend("windows") {
+		w := c.Windows
+		if w.Pool == "" || w.VMIDStart == 0 || w.VMIDEnd < w.VMIDStart || w.IPv4Base == "" || w.Gateway4 == "" ||
+			w.IPv6Base == "" || w.Gateway6 == "" || w.IPv4Prefix == 0 || w.IPv6Prefix == 0 || len(w.DNS) == 0 {
+			bad("windows: pool, vmid_start/end, both address ranges, prefixes, gateways and dns are required")
+		}
+		// Every clone gets its own firewall: a clone copies the template's, which admits the deploy runner's SSH.
+		if w.FirewallGroup == "" {
+			bad("windows: firewall_group is required")
+		}
+		if _, ok := c.Sizes[w.SpareSize]; w.SpareSize != "" && !ok {
+			bad("windows: unknown spare_size %q", w.SpareSize)
+		}
+		// A lane for every job the backend may run at once, and one for the spare. Two backends would share the lanes.
+		need, n := 0, 0
+		for _, b := range c.Backends {
+			if b.Type == "windows" {
+				need += b.MaxTotal
+				n++
+			}
+		}
+		if n > 1 {
+			bad("backends: at most one of type windows")
+		}
+		if w.SpareSize != "" {
+			need++
+		}
+		if len(w.LaneHolders) < need {
+			bad("windows: %d lane_holders for %d jobs and spares", len(w.LaneHolders), need)
 		}
 	}
 	return errors.Join(errs...)

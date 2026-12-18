@@ -218,16 +218,6 @@ func TestMailboxExpires(t *testing.T) {
 	}
 }
 
-func TestWindowsStub(t *testing.T) {
-	var b Backend = windowsBackend{}
-	if _, err := b.Create(context.Background(), "x", "small"); err != ErrNotImplemented {
-		t.Errorf("Create = %v", err)
-	}
-	if ins, err := b.List(context.Background()); err != nil || len(ins) != 0 {
-		t.Errorf("List = %v, %v", ins, err)
-	}
-}
-
 func TestLXCClonesTheCurrentTemplate(t *testing.T) {
 	b, f, _ := newTestLXC(t)
 	if _, err := b.Create(context.Background(), jitFor("p-00000000"), "small"); err != nil {

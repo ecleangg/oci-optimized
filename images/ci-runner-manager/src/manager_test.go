@@ -49,7 +49,7 @@ func newRig(t *testing.T, mutate func(*Config)) *rig {
 	ck := &testClock{t: time.Unix(1_800_000_000, 0)}
 	gh := &fakeGitHub{}
 	be := newMemBackend(ck.now)
-	m := NewManager(cfg, gh, map[string]Backend{"linux": be, "windows": windowsBackend{}}, NewMetrics(), quietLog())
+	m := NewManager(cfg, gh, map[string]Backend{"linux": be, "windows": newMemBackend(ck.now)}, NewMetrics(), quietLog())
 	m.now = ck.now
 	for i, p := range cfg.Pools {
 		m.setScaleSet(p.Name, 100+i)
@@ -313,7 +313,7 @@ func lxcRig(t *testing.T) (*Manager, *fakePVE, *testClock) {
 	f := newFakePVE(t)
 	ck := &testClock{t: time.Unix(1_800_000_000, 0)}
 	be := NewLXCBackend(testPX(f), testLXCConfig(), testSizes, NewMailbox(time.Minute))
-	m := NewManager(testConfig(), &fakeGitHub{}, map[string]Backend{"linux": be, "windows": windowsBackend{}}, NewMetrics(), quietLog())
+	m := NewManager(testConfig(), &fakeGitHub{}, map[string]Backend{"linux": be, "windows": newMemBackend(time.Now)}, NewMetrics(), quietLog())
 	m.now = ck.now
 	m.setScaleSet("linux-small", 100)
 	return m, f, ck
@@ -366,18 +366,6 @@ func TestReapOfReusedIDIsNotRetriedAndLeavesTheNewGuest(t *testing.T) {
 	defer m.mu.Unlock()
 	if len(m.runners) != 0 || f.cts[60000] == nil {
 		t.Errorf("runners %v, guest %v", m.runners, f.cts[60000])
-	}
-}
-
-func TestWindowsPoolFailsLoudly(t *testing.T) {
-	r := newRig(t, func(c *Config) {
-		c.Pools = append(c.Pools, PoolConfig{Name: "windows", Backend: "windows", Size: "large", Labels: []string{"windows"}, MaxRunners: 2})
-	})
-	r.m.setScaleSet("windows", 7)
-	r.m.setAssigned("windows", 1)
-	r.m.Tick(context.Background())
-	if r.m.metrics.createFailures["windows"] != 1 {
-		t.Errorf("failures = %v", r.m.metrics.createFailures)
 	}
 }
 
@@ -479,6 +467,7 @@ func TestConfigValidation(t *testing.T) {
 		"no cap":           {`"max_runners": 6`, `"max_runners": 0`, "max_runners"},
 		"typo":             {`"max_total"`, `"max_totl"`, "unknown field"},
 		"no labels":        {`"labels": ["self-hosted", "linux", "small"]`, `"labels": []`, "labels are required"},
+		"windows unset":    {`"linux": {"type": "lxc"`, `"windows": {"type": "windows"`, "windows: pool"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := LoadConfig(writeConfig(t, strings.Replace(goodConfig, tc.from, tc.to, 1)))
@@ -499,12 +488,12 @@ func TestShippedConfigIsValid(t *testing.T) {
 		if c.Backends[p.Backend].Type == "lxc" {
 			linux += p.MaxRunners
 		}
-		if c.Backends[p.Backend].Type == "windows" {
-			t.Error("the Windows pool must wait for P8-4")
-		}
 	}
 	if c.Backends["linux"].MaxTotal != 6 || linux < 6 {
 		t.Errorf("Linux cap = %d (plan D21: 6), pool caps sum to %d", c.Backends["linux"].MaxTotal, linux)
+	}
+	if c.Backends["windows"].MaxTotal != 2 || c.Windows.SpareSize == "" || len(c.Windows.LaneHolders) != 3 {
+		t.Errorf("Windows cap = %d (plan D21: 2), spare %q, lanes %v", c.Backends["windows"].MaxTotal, c.Windows.SpareSize, c.Windows.LaneHolders)
 	}
 	if c.Sizes["small"].MemoryMiB != 8192 || c.Sizes["large"].MemoryMiB != 24576 {
 		t.Errorf("sizes = %+v (plan §3.13: 8 GiB and 24 GiB)", c.Sizes)
