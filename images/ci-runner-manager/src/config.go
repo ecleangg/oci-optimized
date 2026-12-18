@@ -58,7 +58,7 @@ type ProxmoxConfig struct {
 
 // LXCConfig describes the Linux job containers (plan §3.13: ZFS clones of the ci_template, one job each).
 type LXCConfig struct {
-	TemplateVMID  int      `json:"template_vmid"`
+	TemplateTag   string   `json:"template_tag"` // tags the one current template in Pool (default ci-current)
 	Pool          string   `json:"pool"`
 	VMIDStart     int      `json:"vmid_start"`
 	VMIDEnd       int      `json:"vmid_end"`
@@ -124,6 +124,9 @@ func (c *Config) defaults() {
 	}
 	if c.Proxmox.TaskTimeout == 0 {
 		c.Proxmox.TaskTimeout = Duration(5 * time.Minute)
+	}
+	if c.LXC.TemplateTag == "" {
+		c.LXC.TemplateTag = "ci-current"
 	}
 	if c.LXC.MailboxTTL == 0 {
 		c.LXC.MailboxTTL = Duration(5 * time.Minute)
@@ -198,10 +201,10 @@ func (c *Config) Validate() error {
 	}
 	if c.hasBackend("lxc") {
 		l := c.LXC
-		if l.TemplateVMID == 0 || l.Pool == "" || l.VMIDStart == 0 || l.VMIDEnd < l.VMIDStart || l.Bridge == "" ||
+		if l.Pool == "" || l.VMIDStart == 0 || l.VMIDEnd < l.VMIDStart || l.Bridge == "" ||
 			l.IPv4Base == "" || l.Gateway4 == "" || l.IPv6Base == "" || l.Gateway6 == "" ||
 			l.IPv4Prefix == 0 || l.IPv6Prefix == 0 {
-			bad("lxc: template_vmid, pool, vmid_start/end, bridge, both address ranges, prefixes and gateways are required")
+			bad("lxc: pool, vmid_start/end, bridge, both address ranges, prefixes and gateways are required")
 		}
 	}
 	return errors.Join(errs...)

@@ -17,7 +17,8 @@ import (
 
 // lxcBackend runs each job in a ZFS linked clone of the ci_template (plan §3.13, D21): unprivileged like the
 // template (nesting and keyctl for the in-guest Docker are the template's, P8-2; the clone inherits them and
-// the manager sets none), a hard memory cap per size, no swap, low cpuunits. The clone lives in the Proxmox
+// the manager sets none), a hard memory cap per size, no swap, low cpuunits. The toolcache bind mount is the template's raw lxc.mount.entry,
+// which a clone copies: the manager sets no mp0 or mount of its own. The clone lives in the Proxmox
 // pool the manager's token is limited to, so the token can touch nothing else.
 type lxcBackend struct {
 	px    *Proxmox
@@ -35,14 +36,68 @@ func NewLXCBackend(px *Proxmox, cfg LXCConfig, sizes map[string]SizeConfig, mail
 }
 
 type lxcListed struct {
-	VMID   int    `json:"vmid"`
-	Name   string `json:"name"`
-	Status string `json:"status"`
+	VMID     int    `json:"vmid"`
+	Name     string `json:"name"`
+	Status   string `json:"status"`
+	Template int    `json:"template"`
+	Tags     string `json:"tags"`
+}
+
+// listAll is every container the token can see: the job pool's, and nothing else.
+func (b *lxcBackend) listAll(ctx context.Context) ([]lxcListed, error) {
+	var all []lxcListed
+	if err := b.px.do(ctx, http.MethodGet, "/nodes/"+b.px.node+"/lxc", nil, &all); err != nil {
+		return nil, err
+	}
+	return all, nil
+}
+
+func hasTag(tags, want string) bool {
+	for _, t := range strings.FieldsFunc(tags, func(r rune) bool { return r == ';' || r == ',' || r == ' ' }) {
+		if t == want {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveTemplate finds the current golden template: exactly one container of the job pool that is a template and
+// carries the tag (the template build alternates two slots and moves the tag to the new one, because a template
+// with linked clones cannot be rebuilt in place). Anything else is an error, so a half-finished rebuild or a stray
+// tag makes no clone.
+func (b *lxcBackend) resolveTemplate(ctx context.Context) (int, error) {
+	all, err := b.listAll(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var found []int
+	for _, c := range all {
+		if c.Template == 1 && hasTag(c.Tags, b.cfg.TemplateTag) {
+			found = append(found, c.VMID)
+		}
+	}
+	if len(found) != 1 {
+		return 0, fmt.Errorf("want exactly one template tagged %q in pool %s, found %v", b.cfg.TemplateTag, b.cfg.Pool, found)
+	}
+	var pool struct {
+		Members []struct {
+			VMID int `json:"vmid"`
+		} `json:"members"`
+	}
+	if err := b.px.do(ctx, http.MethodGet, "/pools/"+url.PathEscape(b.cfg.Pool), nil, &pool); err != nil {
+		return 0, err
+	}
+	for _, m := range pool.Members {
+		if m.VMID == found[0] {
+			return found[0], nil
+		}
+	}
+	return 0, fmt.Errorf("template %d (tagged %q) is not in pool %s", found[0], b.cfg.TemplateTag, b.cfg.Pool)
 }
 
 func (b *lxcBackend) list(ctx context.Context) ([]lxcListed, error) {
-	var all []lxcListed
-	if err := b.px.do(ctx, http.MethodGet, "/nodes/"+b.px.node+"/lxc", nil, &all); err != nil {
+	all, err := b.listAll(ctx)
+	if err != nil {
 		return nil, err
 	}
 	var ours []lxcListed
@@ -143,6 +198,10 @@ func (b *lxcBackend) Create(ctx context.Context, jit, sizeLabel string) (string,
 	if !ok {
 		return "", fmt.Errorf("unknown size %q", sizeLabel)
 	}
+	tmpl, err := b.resolveTemplate(ctx)
+	if err != nil {
+		return "", fmt.Errorf("template: %w", err)
+	}
 	vmid, err := b.allocate(ctx)
 	if err != nil {
 		return "", err
@@ -172,7 +231,7 @@ func (b *lxcBackend) Create(ctx context.Context, jit, sizeLabel string) (string,
 	}
 
 	desc := fmt.Sprintf("%s created=%d runner=%s size=%s", descPrefix, b.now().Unix(), name, sizeLabel)
-	if err := b.px.task(ctx, http.MethodPost, node+strconv.Itoa(b.cfg.TemplateVMID)+"/clone", url.Values{
+	if err := b.px.task(ctx, http.MethodPost, node+strconv.Itoa(tmpl)+"/clone", url.Values{
 		"newid": {id}, "hostname": {hostname}, "pool": {b.cfg.Pool}, "full": {"0"}, "description": {desc},
 	}); err != nil {
 		return fail(fmt.Errorf("clone: %w", err))
