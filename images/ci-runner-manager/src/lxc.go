@@ -140,12 +140,17 @@ func (b *lxcBackend) release(id int) {
 // addrs derives the clone's addresses from its vmid: index n = vmid - start, host number n+1 in both ranges
 // (10.103.100.0/22 and fdec:1e:ca:103:100::/80 for vmids 60000-60999, plan §3.3).
 func (b *lxcBackend) addrs(vmid int) (v4, v6 netip.Addr, err error) {
-	n := uint64(vmid-b.cfg.VMIDStart) + 1
-	base4, err := netip.ParseAddr(b.cfg.IPv4Base)
+	return vmidAddrs(b.cfg.IPv4Base, b.cfg.IPv6Base, vmid-b.cfg.VMIDStart)
+}
+
+// vmidAddrs is the mapping both backends share: index i (vmid - start) is host number i+1 after each base.
+func vmidAddrs(ipv4Base, ipv6Base string, i int) (v4, v6 netip.Addr, err error) {
+	n := uint64(i) + 1
+	base4, err := netip.ParseAddr(ipv4Base)
 	if err != nil {
 		return
 	}
-	base6, err := netip.ParseAddr(b.cfg.IPv6Base)
+	base6, err := netip.ParseAddr(ipv6Base)
 	if err != nil {
 		return
 	}

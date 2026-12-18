@@ -26,7 +26,5 @@ type Instance struct {
 	Created time.Time
 }
 
-var ErrNotImplemented = errors.New("backend not implemented")
-
 // ErrGuestReplaced: the id now belongs to another runner's guest, so the one to reap is already gone.
 var ErrGuestReplaced = errors.New("guest id reused by another runner")

@@ -30,16 +30,37 @@
     "firewall_group": "",
     "mailbox_ttl": "5m"
   },
+  "windows": {
+    "template_tag": "ci-windows-current",
+    "pool": "ci-jobs",
+    "vmid_start": 60000,
+    "vmid_end": 60999,
+    "ipv4_base": "10.103.100.0",
+    "ipv4_prefix": 16,
+    "gateway4": "10.103.0.1",
+    "ipv6_base": "fdec:1e:ca:103:100::",
+    "ipv6_prefix": 64,
+    "gateway6": "fdec:1e:ca:103::1",
+    "dns": ["9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"],
+    "cpuunits": 20,
+    "firewall_group": "ci_windows_job",
+    "lane_holders": [9980, 9981, 9982],
+    "spare_size": "small",
+    "spare_max_age": "8h",
+    "agent_timeout": "7m"
+  },
   "sizes": {
     "small": {"cores": 4, "memory_mib": 8192},
     "large": {"cores": 8, "memory_mib": 24576}
   },
   "backends": {
-    "linux": {"type": "lxc", "max_total": 6}
+    "linux": {"type": "lxc", "max_total": 6},
+    "windows": {"type": "windows", "max_total": 2}
   },
   "pools": [
     {"name": "linux-small", "backend": "linux", "size": "small", "labels": ["self-hosted", "linux", "x64", "eclean", "small"], "max_runners": 6},
-    {"name": "linux-large", "backend": "linux", "size": "large", "labels": ["self-hosted", "linux", "x64", "eclean", "large"], "max_runners": 2}
+    {"name": "linux-large", "backend": "linux", "size": "large", "labels": ["self-hosted", "linux", "x64", "eclean", "large"], "max_runners": 2},
+    {"name": "windows-small", "backend": "windows", "size": "small", "labels": ["self-hosted", "windows", "x64", "eclean", "small"], "max_runners": 2}
   ],
   "reaper": {"interval": "30s", "idle_timeout": "10m", "max_lifetime": "6h"},
   "listen": {"mailbox": ":8080", "metrics": ":9190"}

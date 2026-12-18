@@ -23,6 +23,7 @@ type fakePVE struct {
 	t      *testing.T
 	mu     sync.Mutex
 	cts    map[int]*fakeCT
+	vms    map[int]*fakeVM // fakes_qemu_test.go
 	calls  []string
 	fail   map[string]bool // "METHOD /path-suffix" -> answer 500
 	srv    *httptest.Server
@@ -45,6 +46,7 @@ func newFakePVE(t *testing.T) *fakePVE {
 	// Two template slots, both in the pool as the template build leaves them; 9996 is the current one.
 	f.cts[9996] = &fakeCT{status: "stopped", cfg: map[string]string{"template": "1", "tags": "ci-current", "pool": "ci-jobs"}}
 	f.cts[9997] = &fakeCT{status: "stopped", cfg: map[string]string{"template": "1", "tags": "", "pool": "ci-jobs"}}
+	f.addWindows()
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -91,8 +93,14 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 		f.reply(w, map[string]any{"members": members})
 		return
 	}
+	if r.URL.Path == "/api2/json/cluster/resources" {
+		f.resourcesLocked(w)
+		return
+	}
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	switch {
+	case len(parts) >= 2 && parts[0] == "qemu":
+		f.qemuLocked(w, r, parts, form)
 	case path == "/lxc" && r.Method == http.MethodGet:
 		var out []map[string]any
 		for id, c := range f.cts {
