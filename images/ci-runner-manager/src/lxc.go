@@ -30,10 +30,52 @@ type lxcBackend struct {
 
 	mu       sync.Mutex
 	reserved map[int]bool // vmids being created, not yet visible in the list
+
+	starts     chan struct{} // slots for starts at once
+	startGrace time.Duration // how long a start that lost track of its container waits to see it running
+	startPoll  time.Duration
 }
 
+// lxcStarts is how many containers start at once: a burst of starts on a loaded host is what makes a start task lose
+// track of its container (below).
+const lxcStarts = 3
+
 func NewLXCBackend(px *Proxmox, cfg LXCConfig, sizes map[string]SizeConfig, mail *Mailbox) Backend {
-	return &lxcBackend{px: px, cfg: cfg, sizes: sizes, mail: mail, now: time.Now, reserved: map[int]bool{}}
+	return &lxcBackend{px: px, cfg: cfg, sizes: sizes, mail: mail, now: time.Now, reserved: map[int]bool{},
+		starts: make(chan struct{}, lxcStarts), startGrace: 30 * time.Second, startPoll: time.Second}
+}
+
+// start starts the container. On a loaded host the start task can look for the container's PID before lxc-start has
+// made it and fail "unable to get PID for CT <id> (not running?)" while the container comes up a moment later: that
+// one counts as started once status/current says running within startGrace.
+func (b *lxcBackend) start(ctx context.Context, id string) error {
+	select {
+	case b.starts <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	defer func() { <-b.starts }()
+	path := "/nodes/" + b.px.node + "/lxc/" + id + "/status/"
+	err := b.px.task(ctx, http.MethodPost, path+"start", url.Values{})
+	var te *taskError
+	if !errors.As(err, &te) || !strings.Contains(te.ExitStatus, "unable to get PID") {
+		return err
+	}
+	wctx, cancel := context.WithTimeout(ctx, b.startGrace)
+	defer cancel()
+	for {
+		var st struct {
+			Status string `json:"status"`
+		}
+		if b.px.do(wctx, http.MethodGet, path+"current", nil, &st) == nil && st.Status == "running" {
+			return nil
+		}
+		select {
+		case <-wctx.Done():
+			return fmt.Errorf("%w (and not running %s later)", err, b.startGrace)
+		case <-time.After(b.startPoll):
+		}
+	}
 }
 
 type lxcListed struct {
@@ -260,7 +302,7 @@ func (b *lxcBackend) Create(ctx context.Context, jit, sizeLabel string) (string,
 		}
 	}
 	b.mail.Deposit(jit, v4, v6)
-	if err := b.px.task(ctx, http.MethodPost, node+id+"/status/start", url.Values{}); err != nil {
+	if err := b.start(ctx, id); err != nil {
 		return fail(fmt.Errorf("start: %w", err))
 	}
 	return id, nil
@@ -313,7 +355,10 @@ func (b *lxcBackend) Reap(ctx context.Context, id, name string) error {
 		return err
 	}
 	if st.Status == "running" {
-		if err := b.px.task(ctx, http.MethodPost, node+"/status/stop", url.Values{}); err != nil {
+		// One that stopped since the status read is stopped all the same.
+		var ae *apiError
+		if err := b.px.task(ctx, http.MethodPost, node+"/status/stop", url.Values{}); err != nil &&
+			!(errors.As(err, &ae) && strings.Contains(ae.Msg, "not running")) {
 			return fmt.Errorf("stop: %w", err)
 		}
 	}

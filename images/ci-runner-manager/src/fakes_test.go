@@ -41,6 +41,10 @@ type fakePVE struct {
 	// poolToken answers as the manager's pool-scoped token: a guest that does not exist is a 403, as is one in forbid.
 	poolToken bool
 	forbid    map[int]bool
+	// slowStart: a start task fails "unable to get PID" and the container runs that many status reads later (< 0:
+	// never). stopGone: a stop answers "not running", the container having stopped since its status was read.
+	slowStart int
+	stopGone  bool
 }
 
 // lockClone starts a clone of tmpl, or says why it can't.
@@ -67,6 +71,7 @@ type fakeCT struct {
 	cfg    map[string]string
 	fw     map[string]string
 	rules  []url.Values
+	upIn   int // status reads until a slow start is running
 }
 
 func newFakePVE(t *testing.T) *fakePVE {
@@ -146,6 +151,9 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(parts[1], "destroy-warn") {
 			exit = "WARNINGS: 1"
 		}
+		if n, ok := strings.CutPrefix(parts[1], "UPID:pve1:start-nopid-"); ok {
+			exit = "unable to get PID for CT " + n + " (not running?)"
+		}
 		if n, ok := strings.CutPrefix(parts[1], "UPID:pve1:clone-"); ok {
 			tmpl, _ := strconv.Atoi(n)
 			if f.locked[tmpl] > 0 {
@@ -184,12 +192,24 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 		case rest == "firewall/rules":
 			ct.rules = append(ct.rules, form)
 			f.reply(w, nil)
+		case rest == "status/start" && f.slowStart != 0:
+			// The start task gives up on the PID; the container is running slowStart status reads later (never if < 0).
+			ct.upIn = f.slowStart
+			f.reply(w, fmt.Sprintf("UPID:pve1:start-nopid-%d", id))
 		case rest == "status/start":
 			ct.status = "running"
 			f.reply(w, "UPID:pve1:start")
+		case rest == "status/stop" && f.stopGone:
+			ct.status = "stopped"
+			http.Error(w, fmt.Sprintf("CT %d not running", id), http.StatusInternalServerError)
 		case rest == "status/stop":
 			ct.status = "stopped"
 			f.reply(w, "UPID:pve1:stop")
+		case rest == "status/current" && ct.upIn > 0:
+			if ct.upIn--; ct.upIn == 0 {
+				ct.status = "running"
+			}
+			f.reply(w, map[string]string{"status": ct.status})
 		case rest == "status/current":
 			f.reply(w, map[string]string{"status": ct.status})
 		case rest == "" && r.Method == http.MethodDelete:

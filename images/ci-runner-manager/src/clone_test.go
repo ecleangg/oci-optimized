@@ -240,3 +240,51 @@ func TestSlowCreateDoesNotHoldUpOtherPools(t *testing.T) {
 		t.Errorf("windows guests = %d", win.count())
 	}
 }
+
+// On a loaded host the start task can fail "unable to get PID" while the container comes up a moment later: the
+// create carries on once it is running.
+func TestLXCSlowStartCarriesOn(t *testing.T) {
+	b, f, mail := newTestLXC(t)
+	f.slowStart = 3
+	id, err := b.Create(context.Background(), jitFor("linux-small-0a1b2c3d"), "small")
+	if err != nil || id != "60000" {
+		t.Fatalf("Create = %q, %v", id, err)
+	}
+	if f.cts[60000].status != "running" || f.count("DELETE") != 0 {
+		t.Errorf("status %s, %d destroys", f.cts[60000].status, f.count("DELETE"))
+	}
+	if code, _ := fetchJIT(mail, "10.103.100.1:1"); code != 200 {
+		t.Errorf("JIT fetch = %d", code)
+	}
+}
+
+func TestLXCStartThatNeverRunsFails(t *testing.T) {
+	b, f, mail := newTestLXC(t)
+	f.slowStart = -1
+	_, err := b.Create(context.Background(), jitFor("linux-small-0a1b2c3d"), "small")
+	if err == nil || !strings.Contains(err.Error(), "unable to get PID") || strings.Contains(err.Error(), "cleaning up") {
+		t.Fatalf("Create = %v", err)
+	}
+	if got := f.ids(); len(got) != 0 {
+		t.Errorf("guests left behind: %v", got)
+	}
+	if code, _ := fetchJIT(mail, "10.103.100.1:1"); code != 404 {
+		t.Error("the JIT config stayed in the mailbox")
+	}
+}
+
+// A container that stopped between the status read and the stop is destroyed all the same.
+func TestLXCReapOfAContainerThatJustStopped(t *testing.T) {
+	b, f, _ := newTestLXC(t)
+	ctx := context.Background()
+	if _, err := b.Create(ctx, jitFor("linux-small-0a1b2c3d"), "small"); err != nil {
+		t.Fatal(err)
+	}
+	f.stopGone = true
+	if err := b.Reap(ctx, "60000", "linux-small-0a1b2c3d"); err != nil {
+		t.Fatalf("Reap = %v", err)
+	}
+	if len(f.ids()) != 0 {
+		t.Error("the guest is still there")
+	}
+}
