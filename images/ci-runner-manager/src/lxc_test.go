@@ -14,7 +14,9 @@ import (
 func newTestLXC(t *testing.T) (*lxcBackend, *fakePVE, *Mailbox) {
 	f := newFakePVE(t)
 	mail := NewMailbox(time.Minute)
-	return NewLXCBackend(testPX(f), testLXCConfig(), testSizes, mail).(*lxcBackend), f, mail
+	b := NewLXCBackend(testPX(f), testLXCConfig(), testSizes, mail).(*lxcBackend)
+	b.startGrace, b.startPoll = 200*time.Millisecond, time.Millisecond
+	return b, f, mail
 }
 
 func fetchJIT(mail *Mailbox, from string) (int, string) {
