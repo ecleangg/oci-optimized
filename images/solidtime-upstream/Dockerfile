@@ -21,6 +21,12 @@ FROM docker.io/solidtime/solidtime:0.25.0@sha256:0d88211a0ca44ace202127e6dc603fd
 USER root
 COPY --from=env-exec /env-exec /env-exec
 COPY --from=supercronic /out/supercronic /usr/bin/supercronic
+# The database is reached through pgdog (transaction mode), which refuses the DEALLOCATE of a server-side prepared
+# statement that PDO sends when a statement closes; inside a transaction (every migration) that aborts it. Emulated
+# prepares keep statements client-side. Upstream's pgsql connection has no env switch for it, so the option is added
+# to that block of config/database.php (the build fails if upstream's file changes shape).
+RUN sed -i "/^        'pgsql' => \[/,/^        \],/ s/^\( *\)'sslmode' => .*/&\n\1'options' => [PDO::ATTR_EMULATE_PREPARES => true],/" /var/www/html/config/database.php \
+ && grep -c "ATTR_EMULATE_PREPARES" /var/www/html/config/database.php | grep -qx 1
 # supervisord expands %(ENV_...)s in its files, so the variable must exist in every mode.
 ENV WITH_QUEUE_WORKER=false
 RUN cat >> /etc/supervisor/conf.d/supervisord.services.conf <<'CONF'
