@@ -1,0 +1,10 @@
+description: solidtime, the upstream image plus env-exec (secrets from /run/secrets/app.env) and an opt-in queue worker beside the web server and scheduler
+source: https://github.com/solidtime-io/solidtime
+licence: AGPL-3.0-only
+# renovate: datasource=github-releases depName=solidtime-io/solidtime
+version: 0.25.0
+revision: 1
+# Upstream plus a 1 MiB binary and a supervisord program, built for env-exec and the single-container worker.
+gate: report
+platforms: [linux/amd64]
+# Needs Postgres to start: test/smoke.sh only (entrypoint, secrets file, the worker program).
