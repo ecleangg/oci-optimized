@@ -25,4 +25,5 @@ conf=/etc/supervisor/conf.d/supervisord.services.conf
 [[ "$(run sh -c "grep -c '^\[program:' $conf; printf %s \"\$WITH_QUEUE_WORKER\"")" == $'6\nfalse' ]] \
   || { run sh -c "grep '^\[program:' $conf" >&2; echo "supervisord.services.conf: expected 6 programs and WITH_QUEUE_WORKER=false" >&2; exit 1; }
 run grep -q 'queue:work --tries=3 --max-time=3600' "$conf" || { echo "queue-worker command missing" >&2; exit 1; }
+run supercronic -test /etc/supercronic/laravel > /dev/null || { echo "supercronic doesn't run or doesn't parse the schedule" >&2; exit 1; }
 echo "solidtime-upstream: ok"

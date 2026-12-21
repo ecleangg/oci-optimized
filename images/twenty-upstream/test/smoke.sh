@@ -11,7 +11,7 @@ printf 'SMOKE_SECRET=from-the-file\nSMOKE_URL=postgres://u:p@h:6432/d?sslmode=di
 chmod 644 "$work/app.env"
 
 [[ "$(docker image inspect "$ref" --format '{{json .Config.Entrypoint}} {{json .Config.Cmd}} {{.Config.User}}')" \
-  == '["/env-exec","/app/entrypoint.sh"] ["node","dist/main"] 1000' ]] \
+  == '["/env-exec","/app/entrypoint.sh"] ["node","dist/main"] 1000:1000' ]] \
   || { docker image inspect "$ref" --format '{{json .Config}}' >&2; echo "entrypoint, command or user changed" >&2; exit 1; }
 
 run() { docker run --rm -v "$work/app.env:/run/secrets/app.env:ro" --entrypoint /env-exec "$ref" "$@"; }
