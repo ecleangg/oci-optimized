@@ -78,7 +78,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,t
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build --chown=1000:1000 /usr/src/paperless /usr/src/paperless
 COPY start.py /opt/start.py
-COPY pngx-manage /usr/local/bin/pngx-manage
+COPY --chmod=0755 pngx-manage /usr/local/bin/pngx-manage
 RUN python -m compileall -q --invalidation-mode unchecked-hash /opt/start.py \
  && for c in createsuperuser manage_superuser document_exporter document_importer document_index document_renamer \
       document_archiver document_thumbnails document_retagger document_create_classifier document_fuzzy_match \

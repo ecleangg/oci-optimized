@@ -3,7 +3,7 @@ source: https://github.com/paperless-ngx/paperless-ngx
 licence: GPL-3.0-only
 # renovate: datasource=github-releases depName=paperless-ngx/paperless-ngx
 version: 3.5.1
-revision: 2
+revision: 3
 compare: ghcr.io/paperless-ngx/paperless-ngx:{version}
 smoke:
   port: 8000
