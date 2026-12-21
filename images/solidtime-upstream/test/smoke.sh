@@ -26,4 +26,6 @@ conf=/etc/supervisor/conf.d/supervisord.services.conf
   || { run sh -c "grep '^\[program:' $conf" >&2; echo "supervisord.services.conf: expected 6 programs and WITH_QUEUE_WORKER=false" >&2; exit 1; }
 run grep -q 'queue:work --tries=3 --max-time=3600' "$conf" || { echo "queue-worker command missing" >&2; exit 1; }
 run supercronic -test /etc/supercronic/laravel > /dev/null || { echo "supercronic doesn't run or doesn't parse the schedule" >&2; exit 1; }
+run php -r 'function env($k, $d = null) { return $d; } function database_path($p = "") { return $p; } function storage_path($p = "") { return $p; } require "/var/www/html/vendor/autoload.php"; $c = require "/var/www/html/config/database.php"; exit(($c["connections"]["pgsql"]["options"][PDO::ATTR_EMULATE_PREPARES] ?? false) === true && !isset($c["connections"]["pgsql_test"]["options"]) ? 0 : 1);' \
+  || { echo "the pgsql connection doesn't emulate prepares" >&2; exit 1; }
 echo "solidtime-upstream: ok"
