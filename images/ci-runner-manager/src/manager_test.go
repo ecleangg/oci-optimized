@@ -499,3 +499,21 @@ func TestShippedConfigIsValid(t *testing.T) {
 		t.Errorf("sizes = %+v (plan §3.13: 8 GiB and 24 GiB)", c.Sizes)
 	}
 }
+
+func TestListFailingOnceIsRetriedWithinThePass(t *testing.T) {
+	old := listRetryWait
+	listRetryWait = 0
+	t.Cleanup(func() { listRetryWait = old })
+	r := newRig(t, nil)
+	ctx := context.Background()
+	r.m.setAssigned("linux-small", 1)
+	r.m.Tick(ctx)
+	n := r.names(t)[0]
+	r.m.jobCompleted(n)
+	r.m.setAssigned("linux-small", 0)
+	r.be.listFailures = 1
+	r.m.Tick(ctx)
+	if r.be.count() != 0 {
+		t.Fatal("a list that failed once was not retried in the same pass")
+	}
+}
