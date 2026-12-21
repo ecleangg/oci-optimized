@@ -62,7 +62,12 @@ func run(cfg *Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	jobEnv, err := cfg.JobEnvValues()
+	if err != nil {
+		return err
+	}
 	mail := NewMailbox(cfg.LXC.MailboxTTL.D())
+	mail.SetEnv(jobEnv)
 	metrics := NewMetrics()
 	backends := map[string]Backend{}
 	for name, b := range cfg.Backends {
@@ -71,8 +76,10 @@ func run(cfg *Config, log *slog.Logger) error {
 			backends[name] = NewLXCBackend(px, cfg.LXC, cfg.Sizes, mail)
 		case "windows":
 			// A spare that can't be made counts as a create failure of the pseudo-pool <backend>-spare.
-			backends[name] = NewWindowsBackend(px, cfg.Windows, cfg.Sizes, log.With("backend", name),
+			wb := NewWindowsBackend(px, cfg.Windows, cfg.Sizes, log.With("backend", name),
 				func() { metrics.createFailed(name + "-spare") })
+			wb.env = jobEnv
+			backends[name] = wb
 		}
 	}
 	m := NewManager(cfg, gh, backends, metrics, log)
