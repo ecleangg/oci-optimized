@@ -212,12 +212,26 @@ func (m *Manager) create(ctx context.Context, p PoolConfig, ssid int, name strin
 	return nil
 }
 
+// listRetryWait is the pause before a backend list that failed is tried once more.
+var listRetryWait = 2 * time.Second
+
 // maintain reaps finished, stuck and orphaned guests. A backend that can't be listed is skipped this pass.
 func (m *Manager) maintain(ctx context.Context) {
 	now := m.now()
 	listed := map[string]map[string]Instance{} // backend -> id -> instance
 	for name, b := range m.backends {
 		ins, err := b.List(ctx)
+		if err != nil {
+			// Proxmox answers 500 "failed to read from command socket" when a guest starts or stops during the
+			// listing; a second look a moment later almost always works. Only a list that fails twice is an error.
+			m.log.Warn("list failed, retrying", "backend", name, "error", err)
+			select {
+			case <-ctx.Done():
+				continue
+			case <-time.After(listRetryWait):
+			}
+			ins, err = b.List(ctx)
+		}
 		if err != nil {
 			m.log.Error("list failed", "backend", name, "error", err)
 			continue
