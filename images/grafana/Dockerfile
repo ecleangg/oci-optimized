@@ -15,6 +15,8 @@ ADD --checksum=sha256:f2eb7cc22d034009448ea6a97e715391dabcbd54b146ebf110d3ba2322
     https://grafana.com/api/plugins/victoriametrics-logs-datasource/versions/0.36.1/download /zips/victoriametrics-logs-datasource.zip
 ADD --checksum=sha256:9960729a53c221cb4bead3e487d674ddaab1912ad7d59a69fd88145ef7202375 \
     "https://grafana.com/api/plugins/grafana-postgresql-datasource/versions/14.0.0/download?os=linux&arch=amd64" /zips/grafana-postgresql-datasource.zip
+ADD --checksum=sha256:664b63f865010ae24fd7cc619b9338021ab0cc9e94ccfd538c4d96a18895784f \
+    "https://grafana.com/api/plugins/grafana-clickhouse-datasource/versions/4.26.0/download?os=linux&arch=amd64" /zips/grafana-clickhouse-datasource.zip
 ADD --checksum=sha256:b7d9e7219e26f655c9b03dc19c3d58bd2c4243c5b603956dab34c1c299c3cbe4 \
     "https://grafana.com/api/plugins/yesoreyeram-infinity-datasource/versions/4.1.9/download?os=linux&arch=amd64" /zips/yesoreyeram-infinity-datasource.zip
 ADD --checksum=sha256:53ae108173187369a439ecae9d28d4fd8c85120d7cc86c54945bf3655b3e7bac \
