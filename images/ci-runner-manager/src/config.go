@@ -37,7 +37,12 @@ type Config struct {
 	Backends map[string]BackendConfig `json:"backends"`
 	Pools    []PoolConfig             `json:"pools"`
 	Reaper   ReaperConfig             `json:"reaper"`
-	Listen   ListenConfig             `json:"listen"`
+	// JobEnv is handed to every job guest (the Linux container's job.env, the Windows jit.json env): the cache
+	// server's URL, sccache's settings. JobEnvFiles names variables whose value is a secret file's content (the
+	// sccache key). A file's value wins over the same name in JobEnv.
+	JobEnv      map[string]string `json:"job_env"`
+	JobEnvFiles map[string]string `json:"job_env_files"`
+	Listen      ListenConfig      `json:"listen"`
 }
 
 type GitHubConfig struct {
@@ -142,6 +147,25 @@ func LoadConfig(path string) (*Config, error) {
 	return &c, c.Validate()
 }
 
+// JobEnvValues returns JobEnv with the secret files read in. A variable that can't be read, or is empty, is an error:
+// a job that silently misses its cache key would build slowly and say nothing.
+func (c *Config) JobEnvValues() (map[string]string, error) {
+	env := map[string]string{}
+	for k, v := range c.JobEnv {
+		env[k] = v
+	}
+	var errs []error
+	for k, path := range c.JobEnvFiles {
+		v, err := readSecret(path)
+		if err != nil || v == "" {
+			errs = append(errs, fmt.Errorf("job_env_files.%s: %s is unreadable or empty", k, path))
+			continue
+		}
+		env[k] = v
+	}
+	return env, errors.Join(errs...)
+}
+
 func (c *Config) defaults() {
 	if c.GitHub.RunnerGroup == "" {
 		c.GitHub.RunnerGroup = "ci"
@@ -191,6 +215,16 @@ func (c *Config) Validate() error {
 	}
 	if c.Proxmox.URL == "" || c.Proxmox.Node == "" || c.Proxmox.TokenFile == "" {
 		bad("proxmox: url, node and token_file are required")
+	}
+	for k, v := range c.JobEnv {
+		if !validEnvName(k) || strings.ContainsAny(v, "\r\n\x00") {
+			bad("job_env.%s: a name of letters, digits and _, and a one-line value", k)
+		}
+	}
+	for k := range c.JobEnvFiles {
+		if !validEnvName(k) {
+			bad("job_env_files.%s: a name of letters, digits and _", k)
+		}
 	}
 	for name, s := range c.Sizes {
 		if s.Cores < 1 || s.MemoryMiB < 256 {
@@ -281,4 +315,16 @@ func (c *Config) hasBackend(typ string) bool {
 		}
 	}
 	return false
+}
+
+func validEnvName(k string) bool {
+	if k == "" || k[0] >= '0' && k[0] <= '9' {
+		return false
+	}
+	for _, r := range k {
+		if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
 }

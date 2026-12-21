@@ -32,9 +32,10 @@ type windowsBackend struct {
 	sizes       map[string]SizeConfig
 	log         *slog.Logger
 	now         func() time.Time
-	poll        time.Duration // between guest agent pings
-	spawn       func(func())  // runs the spare's top-up: a goroutine, inline in tests
-	spareFailed func()        // counts a top-up that failed
+	poll        time.Duration     // between guest agent pings
+	spawn       func(func())      // runs the spare's top-up: a goroutine, inline in tests
+	spareFailed func()            // counts a top-up that failed
+	env         map[string]string // the per-job variables (jit.json env); set before the first Create
 
 	mu        sync.Mutex
 	vmids     map[int]bool // vmids being created, maybe not yet listed
@@ -446,9 +447,13 @@ func (b *windowsBackend) put(ctx context.Context, vmid int, file, content string
 	}, nil)
 }
 
-// deliver hands the guest its job; ci-job-run.ps1 starts the runner with it. env (per-job variables) stays empty.
+// deliver hands the guest its job; ci-job-run.ps1 starts the runner with it. env is the config's job_env.
 func (b *windowsBackend) deliver(ctx context.Context, vmid int, jit string) error {
-	body, _ := json.Marshal(map[string]any{"jitconfig": jit, "env": map[string]string{}})
+	env := b.env
+	if env == nil {
+		env = map[string]string{}
+	}
+	body, _ := json.Marshal(map[string]any{"jitconfig": jit, "env": env})
 	return b.put(ctx, vmid, "jit.json", string(body))
 }
 
