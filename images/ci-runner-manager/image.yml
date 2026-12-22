@@ -2,6 +2,6 @@ description: Runs the CI's ephemeral runners from GitHub's runner scale sets, on
 source: https://github.com/ecleangg/oci-optimized/tree/main/images/ci-runner-manager
 licence: AGPL-3.0-only
 version: 0.2.0
-revision: 8
+revision: 9
 gate: report # Our own tool: nothing upstream to compare with.
 platforms: [linux/amd64]
