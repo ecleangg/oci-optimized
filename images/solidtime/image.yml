@@ -3,7 +3,7 @@ source: https://github.com/solidtime-io/solidtime
 licence: AGPL-3.0-only
 # renovate: datasource=github-releases depName=solidtime-io/solidtime
 version: 0.24.0
-revision: 2
+revision: 3
 compare: solidtime/solidtime:{version}
 compare-port: 8000
 smoke:
