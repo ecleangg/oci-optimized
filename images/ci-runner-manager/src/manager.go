@@ -182,8 +182,13 @@ func (m *Manager) reconcile(ctx context.Context) {
 		go func() {
 			defer m.creating.Done()
 			if err := m.create(ctx, j.pool, j.ssid, j.name); err != nil {
-				m.log.Error("create runner failed", "pool", j.pool.Name, "runner", j.name, "error", err)
-				m.metrics.createFailed(j.pool.Name)
+				if errors.Is(err, errNoLane) {
+					// Every lane is in a job: capacity, not a failure. The demand stays and the next pass retries.
+					m.log.Info("no runner lane free, waiting", "pool", j.pool.Name, "runner", j.name)
+				} else {
+					m.log.Error("create runner failed", "pool", j.pool.Name, "runner", j.name, "error", err)
+					m.metrics.createFailed(j.pool.Name)
+				}
 				m.mu.Lock()
 				delete(m.runners, j.name)
 				m.mu.Unlock()
