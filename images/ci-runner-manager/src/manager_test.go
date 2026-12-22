@@ -174,6 +174,22 @@ func TestCreateFailureRemovesRegistrationAndRetries(t *testing.T) {
 	}
 }
 
+func TestNoLaneIsNotACreateFailure(t *testing.T) {
+	r := newRig(t, nil)
+	r.be.createErr = fmt.Errorf("create: %w", errNoLane)
+	r.m.setAssigned("linux-small", 1)
+	r.m.Tick(context.Background())
+	if got := len(r.names(t)); got != 0 {
+		t.Errorf("a waiting create left a record: %v", r.names(t))
+	}
+	if got := r.gh.removedNames(); len(got) != 1 {
+		t.Errorf("registration not removed: %v", got)
+	}
+	if r.m.metrics.createFailures["linux-small"] != 0 {
+		t.Errorf("capacity wait counted as a failure: %v", r.m.metrics.createFailures)
+	}
+}
+
 func TestJITFailure(t *testing.T) {
 	r := newRig(t, nil)
 	r.gh.jitFail = errors.New("401")
