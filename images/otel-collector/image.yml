@@ -3,7 +3,7 @@ source: https://github.com/open-telemetry/opentelemetry-collector-releases
 licence: Apache-2.0
 # renovate: datasource=github-releases depName=open-telemetry/opentelemetry-collector-releases extractVersion=^v(?<version>.+)$
 version: 0.167.0
-revision: 2
+revision: 3
 compare: otel/opentelemetry-collector-contrib:{version}
 platforms: [linux/amd64]
 smoke:
