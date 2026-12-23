@@ -41,5 +41,9 @@
   "postcss": "8.5.23",
   "sharp@^0.33.5": "0.35.5",
   "source-map-js": "1.2.2",
-  "@opentelemetry/propagator-jaeger": "2.9.0"
+  "@opentelemetry/propagator-jaeger": "2.9.0",
+  "parse5": "8.1.1",
+  "axios": "1.21.0",
+  "better-auth": "1.7.16",
+  "domutils": "4.1.0"
 }
