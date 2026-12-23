@@ -299,6 +299,7 @@ type fakeGitHub struct {
 	jitFail error
 	jits    []string
 	removed []string
+	busy    map[string]bool // runners with a job: GitHub refuses to remove them
 }
 
 func (g *fakeGitHub) GenerateJIT(_ context.Context, ssid int, name string) (string, error) {
@@ -314,6 +315,9 @@ func (g *fakeGitHub) GenerateJIT(_ context.Context, ssid int, name string) (stri
 func (g *fakeGitHub) RemoveRunner(_ context.Context, name string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.busy[name] {
+		return fmt.Errorf("bad request: job still running: Runner %s is currently running a job and cannot be deleted.", name)
+	}
 	g.removed = append(g.removed, name)
 	return nil
 }
@@ -335,6 +339,7 @@ type memBackend struct {
 	reapErr      error
 	reaped       []string
 	clock        func() time.Time
+	listed       func() // runs after a list was taken and before it is returned
 }
 
 func newMemBackend(clock func() time.Time) *memBackend {
@@ -365,6 +370,9 @@ func (b *memBackend) Reap(_ context.Context, id, _ string) error {
 }
 
 func (b *memBackend) List(context.Context) ([]Instance, error) {
+	if b.listed != nil {
+		defer b.listed()
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.listFailures > 0 {
