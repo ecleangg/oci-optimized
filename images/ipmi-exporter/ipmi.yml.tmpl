@@ -1,0 +1,20 @@
+# ipmi_exporter's modules (https://github.com/prometheus-community/ipmi_exporter/blob/master/docs/configuration.md),
+# rendered to /tmp/ipmi.yml by ipmi-start with the password from /run/secrets/ipmi-password.
+modules:
+  # Temperature, fan and voltage sensors of a BMC, as its read-only `otel` user over IPMI 2.0. Sensors reading
+  # N/A (empty DIMM slots, absent CPUs or power supplies) are left out. Scrape it with /ipmi?target=<bmc>&module=sensors.
+  sensors:
+    user: otel
+    pass: "@IPMI_PASSWORD@"
+    driver: LAN_2_0
+    privilege: user
+    # FreeIPMI's session timeout (ms), and a hard deadline on the tool itself.
+    timeout: 20000
+    collector_timeout: 60s
+    collectors: [ipmi]
+    # The image has no shell for FreeIPMI's ipmimonitoring wrapper, which only calls ipmi-sensors with
+    # --ignore-not-available-sensors (passed below).
+    collector_cmd:
+      ipmi: /usr/sbin/ipmi-sensors
+    custom_args:
+      ipmi: ["--sensor-types=Temperature,Fan,Voltage", "--ignore-not-available-sensors"]
