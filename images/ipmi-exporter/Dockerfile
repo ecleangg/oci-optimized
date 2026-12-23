@@ -15,9 +15,14 @@ ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/prometheus-community/ipmi_exporter/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
 WORKDIR /src
 RUN tar xzf /src.tgz --strip-components=1
+# golang.org/x/net v0.62.0 (upstream's pin) has a HIGH CVE fixed in 0.64.0 (idna and http). Bumped here; drop it
+# once upstream's go.mod is past this.
+# renovate: datasource=go depName=golang.org/x/net
+ARG XNET_VERSION=v0.64.0
 # Symbol table kept (-w only) for the eBPF profiler; Go keeps frame pointers by default.
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
-    go build -trimpath -buildvcs=false \
+    go get golang.org/x/net@${XNET_VERSION} \
+ && go build -trimpath -buildvcs=false \
       -ldflags "-w -buildid= -X github.com/prometheus/common/version.Version=${VERSION} -X github.com/prometheus/common/version.Branch=HEAD" \
       -o /out/bin/ipmi_exporter .
 COPY src/ /start/
