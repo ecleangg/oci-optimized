@@ -55,6 +55,13 @@ FROM scratch
 ARG VERSION
 COPY --from=node-rt /out/ /
 COPY --from=env-exec /env-exec /env-exec
+# Proxmox VE's container setup resolves /etc/passwd in the rootfs and refuses to create one without it.
+COPY <<EOF /etc/passwd
+node:x:1000:1000:node:/app:/sbin/nologin
+EOF
+COPY <<EOF /etc/group
+node:x:1000:
+EOF
 COPY --from=build /app/apps/start/.output /app/.output
 WORKDIR /app
 ENV PATH=/usr/local/bin NODE_ENV=production PORT=3000
