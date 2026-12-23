@@ -226,6 +226,70 @@ func TestReapsRunnerThatNeverGotAJob(t *testing.T) {
 	}
 }
 
+func TestKeepsAnIdleLookingRunnerThatHasAJob(t *testing.T) {
+	r := newRig(t, nil)
+	ctx := context.Background()
+	r.m.setAssigned("linux-small", 1)
+	r.m.Tick(ctx)
+	name := r.names(t)[0]
+	// It took a job just before the idle timeout, and the message about it has not come yet.
+	r.gh.busy = map[string]bool{name: true}
+	r.ck.advance(11 * time.Minute)
+	r.m.Tick(ctx)
+	if r.be.count() != 1 || r.m.metrics.reapedTotal["idle"] != 0 {
+		t.Fatalf("a busy runner's guest was reaped: %d left, %v", r.be.count(), r.m.metrics.reapedTotal)
+	}
+	r.m.jobCompleted(name)
+	r.m.setAssigned("linux-small", 0)
+	r.m.Tick(ctx)
+	if r.be.count() != 0 {
+		t.Error("the finished job's guest stayed")
+	}
+}
+
+func TestTakesBackAnOrphanThatHasAJob(t *testing.T) {
+	r := newRig(t, nil)
+	ctx := context.Background()
+	r.m.Tick(ctx) // first pass: adoption is over for the backend
+	const name = "linux-small-aaaaaaaa"
+	r.be.items["7"] = Instance{ID: "7", Name: name, Created: r.ck.now().Add(-time.Hour)}
+	r.gh.busy = map[string]bool{name: true}
+	r.m.Tick(ctx)
+	if r.be.count() != 1 || r.m.Snapshot().Runners["linux-small"] != 1 {
+		t.Fatalf("a busy orphan was not taken back: %d guests, %+v", r.be.count(), r.m.Snapshot())
+	}
+	r.m.jobCompleted(name)
+	r.m.Tick(ctx)
+	if r.be.count() != 0 {
+		t.Error("the finished job's guest stayed")
+	}
+}
+
+func TestGuestCreatedDuringTheListingIsKept(t *testing.T) {
+	r := newRig(t, nil)
+	ctx := context.Background()
+	r.m.setAssigned("linux-small", 1)
+	r.m.reconcile(ctx)
+	// The list is taken without the guest, and the create ends before the pass reads it.
+	r.m.creating.Wait()
+	name := r.names(t)[0]
+	in := r.be.items["1"]
+	id := r.m.runners[name].id
+	delete(r.be.items, "1")
+	r.m.runners[name].id = ""
+	r.be.listed = func() {
+		r.be.items["1"] = in
+		r.m.mu.Lock()
+		r.m.runners[name].id = id
+		r.m.mu.Unlock()
+		r.be.listed = nil
+	}
+	r.m.Tick(ctx)
+	if got := r.names(t); len(got) != 1 || got[0] != name {
+		t.Errorf("runners = %v, want %s: its guest was only missing from an older list", got, name)
+	}
+}
+
 func TestReapsRunnerPastMaxLifetime(t *testing.T) {
 	r := newRig(t, nil)
 	ctx := context.Background()

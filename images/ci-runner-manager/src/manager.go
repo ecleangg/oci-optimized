@@ -16,7 +16,8 @@ import (
 type GitHub interface {
 	// GenerateJIT registers a one-job ephemeral runner called runnerName in the pool's scale set.
 	GenerateJIT(ctx context.Context, scaleSetID int, runnerName string) (string, error)
-	// RemoveRunner deletes a runner's registration by name; a runner GitHub does not know is not an error.
+	// RemoveRunner deletes a runner's registration by name; a runner GitHub does not know is not an error. GitHub
+	// refuses while the runner has a job ("job still running").
 	RemoveRunner(ctx context.Context, runnerName string) error
 }
 
@@ -223,6 +224,16 @@ var listRetryWait = 2 * time.Second
 // maintain reaps finished, stuck and orphaned guests. A backend that can't be listed is skipped this pass.
 func (m *Manager) maintain(ctx context.Context) {
 	now := m.now()
+	// Only a guest that was there before the listing began can be missing from it: one created meanwhile (a claimed
+	// Windows spare takes a second) is not in the list yet, and dropping its runner would orphan a running job.
+	settled := map[string]bool{}
+	m.mu.Lock()
+	for name, r := range m.runners {
+		if r.id != "" {
+			settled[name] = true
+		}
+	}
+	m.mu.Unlock()
 	listed := map[string]map[string]Instance{} // backend -> id -> instance
 	for name, b := range m.backends {
 		ins, err := b.List(ctx)
@@ -275,11 +286,11 @@ func (m *Manager) maintain(ctx context.Context) {
 			// Not ours to keep: a create that died half way, or something that never registered. Give a create in
 			// flight (whose runner name could not be read back) the idle timeout before calling it an orphan.
 			if in.Created.IsZero() || now.Sub(in.Created) > m.cfg.Reaper.IdleTimeout.D() {
-				victims = append(victims, victim{runner{name: in.Name, backend: backend, id: id}, "orphan"})
+				victims = append(victims, victim{runner{name: in.Name, backend: backend, id: id, created: in.Created}, "orphan"})
 			}
 		}
 		for name, r := range m.runners {
-			if r.backend != backend || r.id == "" {
+			if r.backend != backend || !settled[name] {
 				continue
 			}
 			if _, ok := ins[r.id]; !ok {
@@ -306,6 +317,16 @@ func (m *Manager) maintain(ctx context.Context) {
 	m.mu.Unlock()
 
 	for _, v := range victims {
+		// An idle runner or an orphan goes only once GitHub has let go of it: the message that a job started comes up
+		// to a minute late, so it may be busy after all. Then it is a runner like any other, until its job ends or
+		// the lifetime does. Any other error keeps the guest until the next pass.
+		if v.reason == "idle" || (v.reason == "orphan" && v.r.name != "") {
+			if err := m.gh.RemoveRunner(ctx, v.r.name); err != nil {
+				m.log.Warn("not reaped: GitHub keeps the registration", "runner", v.r.name, "id", v.r.id, "reason", v.reason, "error", err)
+				m.keep(v.r, err)
+				continue
+			}
+		}
 		err := m.backends[v.r.backend].Reap(ctx, v.r.id, v.r.name)
 		if errors.Is(err, ErrGuestReplaced) {
 			m.log.Warn("runner's guest id was reused, left alone", "runner", v.r.name, "id", v.r.id, "reason", v.reason, "error", err)
@@ -318,7 +339,7 @@ func (m *Manager) maintain(ctx context.Context) {
 		if v.reason != "completed" {
 			m.metrics.reaped(v.reason)
 			m.log.Warn("runner reaped", "runner", v.r.name, "id", v.r.id, "reason", v.reason)
-			if v.r.name != "" {
+			if v.reason == "lifetime" {
 				if err := m.gh.RemoveRunner(ctx, v.r.name); err != nil {
 					m.log.Warn("remove registration failed", "runner", v.r.name, "error", err)
 				}
@@ -327,6 +348,22 @@ func (m *Manager) maintain(ctx context.Context) {
 		m.mu.Lock()
 		delete(m.runners, v.r.name)
 		m.mu.Unlock()
+	}
+}
+
+// keep records what a refused removal says of a runner: with a job running it is started, and an orphan is ours again.
+func (m *Manager) keep(r runner, err error) {
+	if !strings.Contains(err.Error(), "job still running") {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if have := m.runners[r.name]; have != nil {
+		have.started = true
+		return
+	}
+	if pool := m.poolOf(r.name); pool != "" {
+		m.runners[r.name] = &runner{name: r.name, pool: pool, backend: r.backend, id: r.id, created: r.created, started: true, adopted: true}
 	}
 }
 
