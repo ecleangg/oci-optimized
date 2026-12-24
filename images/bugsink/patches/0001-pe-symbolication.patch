@@ -1,0 +1,96 @@
+Why: 2.7.3 symbolicates minidumps and Mach-O only, so a Windows SDK panic (addresses plus a PDB image) stays <unknown>.
+Drop once a Bugsink release symbolicates SDK events with PE images (ingest/native.py); test/smoke.sh shows it.
+
+--- a/ingest/native.py
++++ b/ingest/native.py
+@@ -24,18 +24,27 @@
+     return None
+ 
+ 
+-def _macho_images_by_address(event_data):
++def _is_native_image(image):
++    """Mach-O (Cocoa), or a Windows PE: an image with a PDB, which SDKs type "pe" or (sentry-rust) "symbolic"."""
++    if image.get("type") == "macho":
++        return True
++    debug_file = image.get("debug_file")
++    return (image.get("type") in ("pe", "symbolic") and isinstance(debug_file, str)
++            and debug_file.lower().endswith(".pdb"))
++
++
++def _native_images_by_address(event_data):
+     images = get_path(event_data, "debug_meta", "images")
+     images_by_address = {}
+     if not isinstance(images, list):
+         return images_by_address
+ 
+     for image in images:
+-        if not isinstance(image, dict) or image.get("type") != "macho":
++        if not isinstance(image, dict) or not _is_native_image(image):
+             continue
+         image_addr = _address(image.get("image_addr"))
+         image_size = _address(image.get("image_size"))
+-        debug_id = image.get("debug_id")
++        debug_id = image.get("debug_id") or image.get("id")  # sentry-rust sends "id"
+         if image_addr is None or not image_size or not isinstance(debug_id, str):
+             continue
+         try:
+@@ -62,9 +71,16 @@
+                     yield frame, index == 0
+ 
+ 
+-def symbolicate_apple_crash(event_data, project):
++def _image_containing(images_by_address, address):
++    for image_addr, (image_size, _) in images_by_address.items():
++        if image_addr <= address < image_addr + image_size:
++            return image_addr
++    return None
++
++
++def symbolicate_native_frames(event_data, project):
+     used_metadata_ids = set()
+-    images_by_address = _macho_images_by_address(event_data)
++    images_by_address = _native_images_by_address(event_data)
+     if not images_by_address:
+         return used_metadata_ids
+ 
+@@ -75,15 +91,17 @@
+         if frame.get("function") and frame.get("filename") and frame.get("lineno"):
+             continue
+ 
+-        # Cocoa supplies the same load address on the frame and its debug image.
+-        image_addr = _address(frame.get("image_addr"))
++        # Cocoa supplies the same load address on the frame and its debug image; sentry-rust supplies none on the frame.
+         instruction = _address(frame.get("instruction_addr"))
++        image_addr = _address(frame.get("image_addr"))
++        if image_addr is None and instruction is not None:
++            image_addr = _image_containing(images_by_address, instruction)
+         if image_addr not in images_by_address or instruction is None:
+             continue
+         image_size, debug_id = images_by_address[image_addr]
+         offset = instruction - image_addr
+         if not is_context_frame:
+-            # Older Cocoa frames contain return addresses. The previous byte is part of the call instruction.
++            # Older Cocoa and Windows frames contain return addresses. The previous byte is part of the call instruction.
+             offset -= 1
+         if 0 <= offset < image_size:
+             frames_by_debug_id[debug_id].append((frame, offset))
+--- a/ingest/tasks.py
++++ b/ingest/tasks.py
+@@ -38,7 +38,7 @@
+     validate_event_data,
+ )
+ from .filestore import get_filename_for_event_id
+-from .native import symbolicate_apple_crash
++from .native import symbolicate_native_frames
+ 
+ logger = logging.getLogger("bugsink.ingest")
+ 
+@@ -91,7 +91,7 @@
+             # TODO error handling
+             used_metadata_ids = merge_minidump_event(event_data, minidump_bytes, project)
+         else:
+-            used_metadata_ids = symbolicate_apple_crash(event_data, project)
++            used_metadata_ids = symbolicate_native_frames(event_data, project)
+ 
+         if used_metadata_ids:
+             delay_on_commit(

@@ -12,6 +12,9 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app/si
     DJANGO_SETTINGS_MODULE=bugsink_conf SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 WORKDIR /app
 COPY conf-extra.py start.py requirements.txt /src/
+COPY patches /src/patches
+# patch(1) for patches/: a hunk that no longer applies exactly fails the build.
+RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/*
 
 # requirements.txt pins bugsink (== image.yml version) and every dependency by hash (Scorecard Pinned-Dependencies).
 RUN --mount=type=cache,target=/root/.cache/pip \
@@ -19,7 +22,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
  && test "$(sed -n 's/^Version: //p' site/bugsink-*.dist-info/METADATA)" = "${VERSION:?}" \
  # ee/ is proprietary: leave it out entirely (nothing outside ee/ and settings/personal/hosted.py imports it).
  && mkdir -p /licenses/bugsink && cp site/bugsink-*.dist-info/licenses/LICENSE /licenses/bugsink/ \
- && cd site && rm -rf ee bugsink/settings/personal bin tailwind/app_template_v* django/contrib/gis \
+ && cd site && for p in /src/patches/*.patch; do patch -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$p" || exit 1; done \
+ && rm -rf ee bugsink/settings/personal bin tailwind/app_template_v* django/contrib/gis \
  && find $(sed "/^ee$/d" bugsink-*.dist-info/top_level.txt) \( -name 'test_*.py' -o -name tests.py \) -delete \
  && find django -path '*/locale/*' -type d ! -path '*/locale/*/*' ! -name 'en*' -prune -exec rm -rf {} + \
  && cat bugsink/conf_templates/docker.py.template /src/conf-extra.py > /app/bugsink_conf.py \
