@@ -1,0 +1,9 @@
+{
+  "name": "twenty-security-deps",
+  "private": true,
+  "dependencies": {
+    "domutils": "4.1.0",
+    "es-toolkit": "1.53.1",
+    "parse5": "8.1.1"
+  }
+}
