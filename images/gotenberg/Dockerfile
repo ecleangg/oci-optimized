@@ -8,6 +8,10 @@ FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c65
 ARG VERSION TARGETARCH
 # renovate: datasource=github-releases depName=gotenberg/lok
 ARG LOK_VERSION=v0.0.11
+# golang.org/x/net v0.63.0 (upstream's pin) has a HIGH CVE fixed in 0.64.0. Drop this once upstream's
+# go.mod is past it.
+# renovate: datasource=go depName=golang.org/x/net
+ARG XNET_VERSION=v0.64.0
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/gotenberg/gotenberg/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
 ADD https://github.com/gotenberg/lok/releases/download/${LOK_VERSION}/lok_${LOK_VERSION#v}_linux_${TARGETARCH}.tar.gz /lok.tgz
@@ -15,6 +19,7 @@ ADD https://github.com/gotenberg/lok/releases/download/${LOK_VERSION}/checksums.
 WORKDIR /src
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
     tar xzf /src.tgz --strip-components=1 \
+ && go get golang.org/x/net@${XNET_VERSION} \
  && go build -trimpath -buildvcs=false \
       -ldflags "-s -w -buildid= -X 'github.com/gotenberg/gotenberg/v9/cmd.Version=${VERSION}'" \
       -o /out/gotenberg cmd/gotenberg/main.go \
@@ -28,6 +33,8 @@ FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0
 # Fonts: metric-compatible Carlito and Caladea plus Liberation for Office documents, DejaVu as the
 # fallback, Noto Color Emoji for e-mail. No CJK and no other Noto scripts (Swedish and English).
 # LibreOffice comes from trixie-backports because lok is built against its LibreOfficeKit.
+# libexttextcat-data is held on trixie: -t trixie-backports would pick the newer data package, but
+# libreoffice-core still needs trixie's libexttextcat-2.0-0, which requires the data of its own version.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean \
@@ -39,7 +46,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       ca-certificates tini curl chromium \
       fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -t trixie-backports \
-      libreoffice-writer libreoffice-calc libreoffice-impress \
+      libreoffice-writer libreoffice-calc libreoffice-impress libexttextcat-data/trixie \
  && groupadd --gid 1001 gotenberg \
  && useradd --uid 1001 --gid gotenberg --groups root --home-dir /home/gotenberg --no-create-home --shell /usr/sbin/nologin gotenberg \
  && install -d -o 1001 -g 0 -m 775 /home/gotenberg \
