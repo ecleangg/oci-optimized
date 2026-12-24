@@ -8,12 +8,17 @@ FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16d
 
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
 ARG VERSION TARGETARCH
+# golang.org/x/net v0.63.0 (upstream's pin) has a HIGH CVE fixed in 0.64.0. Drop this once upstream's
+# go.mod is past it.
+# renovate: datasource=go depName=golang.org/x/net
+ARG XNET_VERSION=v0.64.0
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/mr-karan/calert/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
 WORKDIR /src
 # Symbol table kept (-w only) for the eBPF profiler; Go keeps frame pointers by default.
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
     tar xzf /src.tgz --strip-components=1 \
+ && go get golang.org/x/net@${XNET_VERSION} \
  && go build -trimpath -buildvcs=false \
       -ldflags "-w -buildid= -X 'main.buildString=v${VERSION}'" \
       -o /out/calert.bin ./cmd/ \
