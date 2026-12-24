@@ -14,6 +14,14 @@ docker run -d --name "$n-temporal" --network "$n" "${TEMPORAL_IMAGE:-temporalio/
   server start-dev --ip 0.0.0.0 --headless > /dev/null
 until docker exec "$n-pg" pg_isready -q -h 127.0.0.1; do sleep 0.5; done
 
+docker run --rm "$IMAGE_REF" -e '
+  const assert = require("assert");
+  const { JSDOM } = require("jsdom");
+  assert.equal(new JSDOM("<table><tr><td>c</td></tr></table>").window.document.querySelector("tbody td").textContent, "c");
+  const clean = require("isomorphic-dompurify").sanitize("<b>ok</b><script>x</script>");
+  assert.equal(clean, "<b>ok</b>");
+' || { echo "jsdom or dompurify does not work" >&2; exit 1; }
+
 docker run -d --name "$n-app" --network "$n" -p 127.0.0.1::3002 \
   -e "DATABASE_URL=postgresql://postgres:pw@$n-pg:5432/postiz" -e "REDIS_URL=redis://$n-redis:6379" \
   -e "TEMPORAL_ADDRESS=$n-temporal:7233" -e JWT_SECRET=smoke -e FRONTEND_URL=http://localhost:5000 \
