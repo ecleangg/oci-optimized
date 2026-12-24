@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
  && ./node_modules/.bin/ng build --configuration production
 
 # Built for the target platform: collectstatic and compilemessages run the app, which needs its native wheels.
-FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS build
+FROM python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS build
 # renovate: datasource=docker depName=ghcr.io/astral-sh/uv
 COPY --from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af /uv /usr/local/bin/uv
 ARG SOURCE_DATE_EPOCH=0
@@ -56,7 +56,7 @@ ARG JBIG2ENC_VERSION=0.32
 ARG JBIG2ENC_SHA256=31e8b82bbe432f8066a8aa3f25b7641aaee476c71d1252e4dffa2dd83de5c930
 ADD --checksum=sha256:${JBIG2ENC_SHA256} https://github.com/paperless-ngx/builder/releases/download/jbig2enc-trixie-v${JBIG2ENC_VERSION}/jbig2enc_${JBIG2ENC_VERSION}-1_amd64.deb /jbig2enc.deb
 
-FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58
+FROM python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 ARG VERSION
 LABEL org.opencontainers.image.licenses="GPL-3.0-only"
 # No pip in the image (its vendored bom.cdx.json lists setuptools 70.3.0, which Trivy reports as installed).
