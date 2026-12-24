@@ -28,6 +28,8 @@ FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0
 # Fonts: metric-compatible Carlito and Caladea plus Liberation for Office documents, DejaVu as the
 # fallback, Noto Color Emoji for e-mail. No CJK and no other Noto scripts (Swedish and English).
 # LibreOffice comes from trixie-backports because lok is built against its LibreOfficeKit.
+# libexttextcat-data is held on trixie: -t trixie-backports would pick the newer data package, but
+# libreoffice-core still needs trixie's libexttextcat-2.0-0, which requires the data of its own version.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean \
@@ -39,7 +41,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       ca-certificates tini curl chromium \
       fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -t trixie-backports \
-      libreoffice-writer libreoffice-calc libreoffice-impress \
+      libreoffice-writer libreoffice-calc libreoffice-impress libexttextcat-data/trixie \
  && groupadd --gid 1001 gotenberg \
  && useradd --uid 1001 --gid gotenberg --groups root --home-dir /home/gotenberg --no-create-home --shell /usr/sbin/nologin gotenberg \
  && install -d -o 1001 -g 0 -m 775 /home/gotenberg \
