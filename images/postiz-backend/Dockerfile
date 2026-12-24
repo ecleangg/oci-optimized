@@ -24,6 +24,11 @@ COPY --from=src /src/ ./
 # hoisted: plain node_modules paths, which the tracer below lists and tar copies as they are.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --config.node-linker=hoisted --config.store-dir=/pnpm/store
+# domutils 4.1.0 (patches/0003-security-overrides.patch) no longer re-exports domhandler's node tests, which cheerio-select and css-select 5
+# call ("adapter.isTag is not a function" without them). Its file ends without a newline.
+RUN printf '\nexport { hasChildren, isCDATA, isComment, isDocument, isTag, isText } from "domhandler";\n' \
+      >> node_modules/domutils/dist/index.js \
+    && node -e "require('cheerio').load('<p>a</p>')('p').text() === 'a' || process.exit(1)"
 RUN cd apps/backend && NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
 COPY trace.mjs /tools/
 # The app, the generated Prisma client's files (its wasm is read by path, which the tracer cannot see),

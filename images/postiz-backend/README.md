@@ -8,6 +8,7 @@ Upstream bundles Nginx, the backend, the frontend, and the orchestrator into one
 
 - **Sentry CPU profiling removed** (`0001-sentry-no-profiling.patch`). Drops the `@sentry/profiling-node` native addon to reduce memory usage while keeping Sentry error reporting intact.
 - **Prisma 6.19 on `@prisma/adapter-pg`** (`0002-prisma-driver-adapter.patch`). Uses `engineType = "client"` with the Wasm query compiler so the ~20 MB Rust query engine (and its OpenSSL dependency) is neither shipped nor loaded. Explicitly copies `query_compiler_bg.wasm` because file tracing does not detect it.
+- **Security overrides** (`0003-security-overrides.patch`). Pins `axios` 1.21.0, `parse5` 8.1.1, `domutils` 4.1.0 and `probe-image-size` 7.5.0, the fixed releases of what upstream's lockfile pins vulnerable; the Dockerfile restores the exports `domutils` 4 dropped, which `cheerio` needs.
 - **Node.js runtime.** Runs on Node rather than Bun (Bun required `libstdc++`, full React packages, `googleapis` docs, and module patches without passing smoke checks cleanly).
 - **One-shot schema sync.** Removes boot-time `prisma db push`; run migrations explicitly before rolling out (see below).
 - **No bundled proxy or supervisor.** Removes `pm2` and Nginx; route `/api` to this service from your reverse proxy.

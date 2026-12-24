@@ -4,6 +4,14 @@
 # TEMPORAL_IMAGE: overrides for the helper images (registry mirrors).
 set -euo pipefail
 
+docker run --rm "$IMAGE_REF" -e '
+  const assert = require("assert");
+  const { JSDOM } = require("jsdom");
+  assert.equal(new JSDOM("<table><tr><td>c</td></tr></table>").window.document.querySelector("tbody td").textContent, "c");
+  const clean = require("isomorphic-dompurify").sanitize("<b>ok</b><script>x</script>");
+  assert.equal(clean, "<b>ok</b>");
+' || { echo "jsdom or dompurify does not work" >&2; exit 1; }
+
 n="postiz-smoke-$$"
 trap 'docker rm -f "$n-pg" "$n-redis" "$n-temporal" "$n-app" &> /dev/null; docker network rm "$n" &> /dev/null || :' EXIT
 docker network create "$n" > /dev/null
