@@ -40,7 +40,7 @@ jobs:
       contents: read
       packages: read
       id-token: write # Required by the shared reusable workflow.
-    uses: ecleangg/.github/.github/workflows/trivy-image-scheduled.yml@ea7ba474c7a2cd50f8cba26dd43d81f20f871b8e # v1.1.2
+    uses: ecleangg/.github/.github/workflows/trivy-image-scheduled.yml@6a813f18027d8c6d639c139c6fc91abc04737fcf # v1.1.8
     with:
       runs-on: ubuntu-slim
       image: ghcr.io/ecleangg/${{ matrix.name }}:latest

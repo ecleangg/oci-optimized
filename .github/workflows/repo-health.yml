@@ -19,7 +19,7 @@ jobs:
       actions: write
       packages: write
       id-token: write # OIDC token required by the shared stale job
-    uses: ecleangg/.github/.github/workflows/repo-health.yml@ea7ba474c7a2cd50f8cba26dd43d81f20f871b8e # v1.1.2
+    uses: ecleangg/.github/.github/workflows/repo-health.yml@6a813f18027d8c6d639c139c6fc91abc04737fcf # v1.1.8
     # Keep published image versions intact so digest-pinned consumers do not break.
     with:
       runs-on: ubuntu-slim
