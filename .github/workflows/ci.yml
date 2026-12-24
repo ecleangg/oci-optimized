@@ -99,7 +99,7 @@ jobs:
           cache-to: type=gha,scope=${{ matrix.image.name }},mode=max
           github-token: ""
       - name: Scan
-        uses: ecleangg/.github/.github/actions/trivy-image@ea7ba474c7a2cd50f8cba26dd43d81f20f871b8e # v1.1.2
+        uses: ecleangg/.github/.github/actions/trivy-image@6a813f18027d8c6d639c139c6fc91abc04737fcf # v1.1.8
         with:
           tarball: ${{ runner.temp }}/image.tar
           title: ${{ matrix.image.name }}
