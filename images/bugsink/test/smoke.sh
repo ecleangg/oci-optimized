@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Uploads a PDB and sends a Windows panic event to the running image, and checks its frames come back with function,
+# file and line (patches/0001). Gets IMAGE_REF.
+#
+# app.pdb.gz is this program's PDB, built in debian:trixie-slim with clang and lld:
+#   int sink;                                                    // line 1
+#   __declspec(noinline) void crash_here(int x) {
+#       sink = x;                                                // line 3
+#   }
+#   int entry(void) {
+#       crash_here(1);                                           // line 6
+#       return sink;
+#   }
+#   clang --target=x86_64-pc-windows-msvc -g -gcodeview -O1 -fdebug-compilation-dir=/src -c crash.c
+#   lld-link /debug /entry:entry /subsystem:console /nodefaultlib /out:app.exe /pdb:app.pdb crash.obj
+set -euo pipefail
+
+ref="${IMAGE_REF:?IMAGE_REF}" dir="${0%/*}"
+name="smoke-bugsink-pe-$$"
+trap 'docker rm -f "$name" &> /dev/null || :' EXIT
+
+docker run -d --name "$name" -e SECRET_KEY=smoke-test-only-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJ \
+  -e BASE_URL=http://localhost:8000 -e PHONEHOME=false "$ref" > /dev/null
+docker cp "$dir/app.pdb.gz" "$name:/tmp/app.pdb.gz"
+docker exec -i "$name" /usr/bin/python3 - < "$dir/pe_symbolication.py" || { docker logs "$name" >&2; exit 1; }

@@ -4,6 +4,7 @@
 
 ## Differences from upstream
 
+- **Windows symbolication (patched).** [`patches/0001`](patches/0001-pe-symbolication.patch) symbolicates SDK events whose debug image is a PE with a PDB (sentry-rust's `symbolic` images); upstream does so only for minidumps and Mach-O. [`test/smoke.sh`](test/smoke.sh) checks it end to end.
 - **SQLite only.** Omits `mysqlclient` and `psycopg` (no MySQL or PostgreSQL support) to avoid shipping database client libraries.
 - **Pruned package tree.** Removes the proprietary `ee/` directory, hosted settings (`settings/personal`), tests, non-English Django locales, `django.contrib.gis`, Tailwind app templates, `pip`, `bin` scripts, and static source files.
 - **No shell.** `start.py` replaces upstream's `monofy` entrypoint: it runs system checks, applies migrations, runs `prestart`, starts Gunicorn and Snappea, forwards `SIGTERM`/`SIGINT` to both, and exits if either process dies.

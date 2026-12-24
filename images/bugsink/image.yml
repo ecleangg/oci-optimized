@@ -3,7 +3,7 @@ source: https://github.com/bugsink/bugsink
 licence: PolyForm-Shield-1.0.0
 # renovate: datasource=github-tags depName=bugsink/bugsink
 version: 2.7.3
-revision: 3
+revision: 4
 compare: bugsink/bugsink:{version}
 visibility: public
 smoke:
