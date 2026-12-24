@@ -40,6 +40,8 @@ COPY overrides.json /tmp/overrides.json
 RUN bun -e 'const f="package.json",p=await Bun.file(f).json();Object.assign(p.overrides,await Bun.file("/tmp/overrides.json").json());await Bun.write(f,JSON.stringify(p,null,2))'
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --linker=isolated && bun run codegen
+# domutils 4.1.0 (overrides.json) no longer re-exports domhandler's node tests, which cheerio-select and css-select
+# call ("adapter.isTag is not a function" without them): add them back. Its file ends without a newline.
 # Production closure of the api only, inheriting the generated sources. Then cut what a running
 # server never reads: sourcemaps, typings, markdown, tests, the musl native variants, mock fixtures,
 # and what the api's closure pulls in without loading (Next.js, its SWC, esbuild, TypeScript, vite and
@@ -50,6 +52,10 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
  && find node_modules/.bun -maxdepth 1 -name '*musl*' -prune -exec rm -rf {} + \
  && find node_modules packages -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' -o -name '*.test.ts' \) -delete \
  && rm -rf apps/api/scripts apps/api/e2e \
+ && for f in node_modules/.bun/domutils@4.*/node_modules/domutils/dist/index.js; do \
+      { cat "$f" && printf '\nexport { hasChildren, isCDATA, isComment, isDocument, isTag, isText } from "domhandler";\n'; } > "$f.new" \
+      && mv "$f.new" "$f" || exit 1; \
+    done \
  && cd node_modules/.bun && rm -rf next@* @next+* playwright-core@* esbuild@* @esbuild+* lightningcss* typescript@* prettier@* prisma@* vite@* vitest@* @vitest+* rollup@* tinypool@* h3@2* @vue+server-renderer@* \
  && find @prisma+client* -type f \( -name '*.cockroachdb.*' -o -name '*.mysql.*' -o -name '*.sqlite.*' -o -name '*.sqlserver.*' \) -delete \
  && cd ../../packages/db/src/generated/prisma && mv libquery_engine-*.so.node libquery_engine.so.node \

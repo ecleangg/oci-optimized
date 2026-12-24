@@ -17,6 +17,13 @@ cleanup() {
 }
 trap cleanup EXIT
 cleanup
+
+# cheerio's selectors (the site checker) need the domutils exports the Dockerfile adds back.
+docker run --rm "$ref" -e '
+  const cheerio = require("module").createRequire("/app/packages/core/index.js")("cheerio");
+  const $ = cheerio.load("<div><p class=x>a <b>b</b></p><p>c</p></div>");
+  if ($("div p.x").text() !== "a b" || $("div").find("p").length !== 2) process.exit(1);
+' || { echo "cheerio selectors do not work" >&2; exit 1; }
 docker network create "$n" > /dev/null
 
 # Helpers, capped so the whole stack stays near the 6 GiB budget of plan §3.11.
