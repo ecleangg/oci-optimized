@@ -20,4 +20,15 @@ run() { docker run --rm -v "$work/app.env:/run/secrets/app.env:ro" --entrypoint 
 # The worker's command: node starts under env-exec, from the image's working directory, and finds the entry file.
 run sh -c 'test -f dist/queue-worker/queue-worker.js && node --version' > /dev/null \
   || { echo "dist/queue-worker/queue-worker.js not found in the working directory" >&2; exit 1; }
+# The packages replaced from deps/ still load and work through their users.
+run node -e '
+  const assert = require("assert");
+  assert.equal(require("html-to-text").convert("<div><p>a</p> <p>b</p></div>"), "a\n\nb");
+  const hp = require("htmlparser2");
+  assert.equal(hp.DomUtils.textContent(hp.parseDocument("<p>a<b>b</b></p>")), "ab");
+  assert.equal(require("sanitize-html")("<p>x</p><script>y</script>"), "<p>x</p>");
+  const { JSDOM } = require("jsdom");
+  assert.equal(new JSDOM("<p>x</p>").window.document.querySelector("p").textContent, "x");
+  require("@nestjs/config"); require("@nestjs/graphql");
+' || { echo "a replaced package does not work" >&2; exit 1; }
 echo "twenty-upstream: ok"
