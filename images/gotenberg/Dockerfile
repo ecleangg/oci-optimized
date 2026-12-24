@@ -8,6 +8,10 @@ FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c65
 ARG VERSION TARGETARCH
 # renovate: datasource=github-releases depName=gotenberg/lok
 ARG LOK_VERSION=v0.0.11
+# golang.org/x/net v0.63.0 (upstream's pin) has a HIGH CVE fixed in 0.64.0. Drop this once upstream's
+# go.mod is past it.
+# renovate: datasource=go depName=golang.org/x/net
+ARG XNET_VERSION=v0.64.0
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/gotenberg/gotenberg/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
 ADD https://github.com/gotenberg/lok/releases/download/${LOK_VERSION}/lok_${LOK_VERSION#v}_linux_${TARGETARCH}.tar.gz /lok.tgz
@@ -15,6 +19,7 @@ ADD https://github.com/gotenberg/lok/releases/download/${LOK_VERSION}/checksums.
 WORKDIR /src
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
     tar xzf /src.tgz --strip-components=1 \
+ && go get golang.org/x/net@${XNET_VERSION} \
  && go build -trimpath -buildvcs=false \
       -ldflags "-s -w -buildid= -X 'github.com/gotenberg/gotenberg/v9/cmd.Version=${VERSION}'" \
       -o /out/gotenberg cmd/gotenberg/main.go \
