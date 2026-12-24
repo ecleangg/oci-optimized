@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # OpenPanel v3 dashboard (TanStack Start on Nitro node-server): the standalone `.output` on Node.
-#   node .output/server/index.mjs
+#   /env-exec node .output/server/index.mjs   (env-exec loads secrets from /run/secrets/app.env)
 # Built from the tagged AGPL source; upstream's v3 images are supporters-only.
 # Node, not Bun: Nitro's `node-server` preset is what upstream builds and tests, and its bundled SSR
 # server needs a patch for the `bun` preset. The runtime is Node on scratch, so no shell or curl;
@@ -9,6 +9,8 @@
 ARG BUN=oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
 ARG NODE=node:26.15.0-alpine3.25@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
 ARG VERSION
+
+FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16de60fb787bf5a6e1f4ab8d4341e165b5 AS env-exec
 
 FROM scratch AS src
 ARG VERSION
@@ -52,10 +54,18 @@ RUN mkdir -p /out/usr/local/bin /out/lib /out/usr/lib /out/tmp \
 FROM scratch
 ARG VERSION
 COPY --from=node-rt /out/ /
+COPY --from=env-exec /env-exec /env-exec
+# Proxmox VE's container setup resolves /etc/passwd in the rootfs and refuses to create one without it.
+COPY <<EOF /etc/passwd
+node:x:1000:1000:node:/app:/sbin/nologin
+EOF
+COPY <<EOF /etc/group
+node:x:1000:
+EOF
 COPY --from=build /app/apps/start/.output /app/.output
 WORKDIR /app
 ENV PATH=/usr/local/bin NODE_ENV=production PORT=3000
 EXPOSE 3000
 USER 1000:1000
-ENTRYPOINT ["node"]
+ENTRYPOINT ["/env-exec", "node"]
 CMD [".output/server/index.mjs"]

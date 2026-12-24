@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/actions/scaleset"
@@ -19,6 +20,7 @@ type scaleSetGitHub struct {
 	client *scaleset.Client
 	group  string
 	log    *slog.Logger
+	work   sync.Map // scale set id -> the pool's work_folder
 }
 
 func NewScaleSetGitHub(c GitHubConfig, key string, log *slog.Logger) (*scaleSetGitHub, error) {
@@ -34,11 +36,23 @@ func NewScaleSetGitHub(c GitHubConfig, key string, log *slog.Logger) (*scaleSetG
 }
 
 func (g *scaleSetGitHub) GenerateJIT(ctx context.Context, scaleSetID int, runnerName string) (string, error) {
-	jit, err := g.client.GenerateJitRunnerConfig(ctx, &scaleset.RunnerScaleSetJitRunnerSetting{Name: runnerName}, scaleSetID)
+	jit, err := g.client.GenerateJitRunnerConfig(ctx, &scaleset.RunnerScaleSetJitRunnerSetting{Name: runnerName, WorkFolder: g.workFolder(scaleSetID)}, scaleSetID)
 	if err != nil {
 		return "", err
 	}
 	return jit.EncodedJITConfig, nil
+}
+
+// workFolder is the pool's work_folder ("" keeps the runner's `_work`). A Windows runner works on the Dev Drive at its
+// real path: git resolves a junction when it matches `includeIf gitdir:`, so a checkout through C:\actions-runner\_work
+// (a junction to D:\work) never gets its credentials.
+func (g *scaleSetGitHub) workFolder(id int) string {
+	v, _ := g.work.Load(id)
+	s, _ := v.(string)
+	if s == "" {
+		return "_work"
+	}
+	return s
 }
 
 func (g *scaleSetGitHub) RemoveRunner(ctx context.Context, name string) error {
@@ -118,6 +132,7 @@ func (g *scaleSetGitHub) listen(ctx context.Context, m *Manager, p PoolConfig) e
 		return err
 	}
 	m.setScaleSet(p.Name, id)
+	g.work.Store(id, p.WorkFolder)
 	host, err := os.Hostname()
 	if err != nil {
 		host = "ci-runner-manager"

@@ -119,6 +119,7 @@ type PoolConfig struct {
 	Size       string   `json:"size"`
 	Labels     []string `json:"labels"`
 	MaxRunners int      `json:"max_runners"`
+	WorkFolder string   `json:"work_folder"` // the runner's work folder; "" is `_work` under the runner
 }
 
 type ReaperConfig struct {

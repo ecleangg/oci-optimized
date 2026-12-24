@@ -4,7 +4,9 @@
 # supporters-only).
 #   bun run src/main.ts   (cwd /app/apps/api)   the default; ROLE=worker for the queue consumers
 #   bun /app/migrate.ts                          one-shot migrations, not run at boot
-# Set AUTOMATIC_MIGRATIONS=false once migrate.ts has run. Health: GET /healthcheck (api),
+#   bun /app/start.ts                            migrations first when MIGRATE_ON_START=true, then the server
+# The entrypoint is env-exec (secrets from /run/secrets/app.env). Set AUTOMATIC_MIGRATIONS=false once
+# the migrations have run. Health: GET /healthcheck (api),
 # GET /healthz/ready (worker), checked from outside. Prisma's engine is the glibc library build, so
 # no Alpine; the final stage is distroless with no shell, curl or package manager.
 # Stages are not --platform=$BUILDPLATFORM: Prisma's engine and the native addons are generated for
@@ -15,6 +17,8 @@ ARG BASE=gcr.io/distroless/cc-debian13@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402
 # renovate: datasource=npm depName=prisma
 ARG PRISMA_VERSION=6.14.0
 ARG VERSION
+
+FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16de60fb787bf5a6e1f4ab8d4341e165b5 AS env-exec
 
 FROM scratch AS src
 ARG VERSION
@@ -72,7 +76,8 @@ COPY --from=build /app/apps/api /app/apps/api
 COPY --from=build /app/packages /app/packages
 COPY --from=build /app/tooling/typescript /app/tooling/typescript
 COPY --from=prisma-cli /opt/prisma /opt/prisma
-COPY migrate.ts /app/migrate.ts
+COPY --from=env-exec /env-exec /env-exec
+COPY migrate.ts start.ts /app/
 WORKDIR /app/apps/api
 # Prisma finds its engines by running openssl/ldconfig, which distroless does not have: name them.
 ENV NODE_ENV=production HOME=/tmp \
@@ -80,5 +85,5 @@ ENV NODE_ENV=production HOME=/tmp \
     PRISMA_SCHEMA_ENGINE_BINARY=/opt/prisma/node_modules/@prisma/engines/schema-engine
 EXPOSE 3000
 USER 65532:65532
-ENTRYPOINT ["/usr/local/bin/bun"]
+ENTRYPOINT ["/env-exec", "/usr/local/bin/bun"]
 CMD ["run", "src/main.ts"]

@@ -174,6 +174,22 @@ func TestCreateFailureRemovesRegistrationAndRetries(t *testing.T) {
 	}
 }
 
+func TestNoLaneIsNotACreateFailure(t *testing.T) {
+	r := newRig(t, nil)
+	r.be.createErr = fmt.Errorf("create: %w", errNoLane)
+	r.m.setAssigned("linux-small", 1)
+	r.m.Tick(context.Background())
+	if got := len(r.names(t)); got != 0 {
+		t.Errorf("a waiting create left a record: %v", r.names(t))
+	}
+	if got := r.gh.removedNames(); len(got) != 1 {
+		t.Errorf("registration not removed: %v", got)
+	}
+	if r.m.metrics.createFailures["linux-small"] != 0 {
+		t.Errorf("capacity wait counted as a failure: %v", r.m.metrics.createFailures)
+	}
+}
+
 func TestJITFailure(t *testing.T) {
 	r := newRig(t, nil)
 	r.gh.jitFail = errors.New("401")
@@ -207,6 +223,70 @@ func TestReapsRunnerThatNeverGotAJob(t *testing.T) {
 	}
 	if len(r.gh.removedNames()) != 1 {
 		t.Errorf("registration of the stuck runner not removed: %v", r.gh.removedNames())
+	}
+}
+
+func TestKeepsAnIdleLookingRunnerThatHasAJob(t *testing.T) {
+	r := newRig(t, nil)
+	ctx := context.Background()
+	r.m.setAssigned("linux-small", 1)
+	r.m.Tick(ctx)
+	name := r.names(t)[0]
+	// It took a job just before the idle timeout, and the message about it has not come yet.
+	r.gh.busy = map[string]bool{name: true}
+	r.ck.advance(11 * time.Minute)
+	r.m.Tick(ctx)
+	if r.be.count() != 1 || r.m.metrics.reapedTotal["idle"] != 0 {
+		t.Fatalf("a busy runner's guest was reaped: %d left, %v", r.be.count(), r.m.metrics.reapedTotal)
+	}
+	r.m.jobCompleted(name)
+	r.m.setAssigned("linux-small", 0)
+	r.m.Tick(ctx)
+	if r.be.count() != 0 {
+		t.Error("the finished job's guest stayed")
+	}
+}
+
+func TestTakesBackAnOrphanThatHasAJob(t *testing.T) {
+	r := newRig(t, nil)
+	ctx := context.Background()
+	r.m.Tick(ctx) // first pass: adoption is over for the backend
+	const name = "linux-small-aaaaaaaa"
+	r.be.items["7"] = Instance{ID: "7", Name: name, Created: r.ck.now().Add(-time.Hour)}
+	r.gh.busy = map[string]bool{name: true}
+	r.m.Tick(ctx)
+	if r.be.count() != 1 || r.m.Snapshot().Runners["linux-small"] != 1 {
+		t.Fatalf("a busy orphan was not taken back: %d guests, %+v", r.be.count(), r.m.Snapshot())
+	}
+	r.m.jobCompleted(name)
+	r.m.Tick(ctx)
+	if r.be.count() != 0 {
+		t.Error("the finished job's guest stayed")
+	}
+}
+
+func TestGuestCreatedDuringTheListingIsKept(t *testing.T) {
+	r := newRig(t, nil)
+	ctx := context.Background()
+	r.m.setAssigned("linux-small", 1)
+	r.m.reconcile(ctx)
+	// The list is taken without the guest, and the create ends before the pass reads it.
+	r.m.creating.Wait()
+	name := r.names(t)[0]
+	in := r.be.items["1"]
+	id := r.m.runners[name].id
+	delete(r.be.items, "1")
+	r.m.runners[name].id = ""
+	r.be.listed = func() {
+		r.be.items["1"] = in
+		r.m.mu.Lock()
+		r.m.runners[name].id = id
+		r.m.mu.Unlock()
+		r.be.listed = nil
+	}
+	r.m.Tick(ctx)
+	if got := r.names(t); len(got) != 1 || got[0] != name {
+		t.Errorf("runners = %v, want %s: its guest was only missing from an older list", got, name)
 	}
 }
 
@@ -497,5 +577,23 @@ func TestShippedConfigIsValid(t *testing.T) {
 	}
 	if c.Sizes["small"].MemoryMiB != 8192 || c.Sizes["large"].MemoryMiB != 24576 {
 		t.Errorf("sizes = %+v (plan §3.13: 8 GiB and 24 GiB)", c.Sizes)
+	}
+}
+
+func TestListFailingOnceIsRetriedWithinThePass(t *testing.T) {
+	old := listRetryWait
+	listRetryWait = 0
+	t.Cleanup(func() { listRetryWait = old })
+	r := newRig(t, nil)
+	ctx := context.Background()
+	r.m.setAssigned("linux-small", 1)
+	r.m.Tick(ctx)
+	n := r.names(t)[0]
+	r.m.jobCompleted(n)
+	r.m.setAssigned("linux-small", 0)
+	r.be.listFailures = 1
+	r.m.Tick(ctx)
+	if r.be.count() != 0 {
+		t.Fatal("a list that failed once was not retried in the same pass")
 	}
 }

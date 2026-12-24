@@ -1,0 +1,15 @@
+description: ipmi_exporter (BMC sensors over IPMI) from source on distroless with FreeIPMI's ipmi-sensors, password from a secret file
+source: https://github.com/prometheus-community/ipmi_exporter
+licence: Apache-2.0
+# renovate: datasource=github-releases depName=prometheus-community/ipmi_exporter extractVersion=^v(?<version>.+)$
+version: 1.11.1
+revision: 1
+# Upstream ships FreeIPMI on Alpine with a shell; ours is distroless and adds ipmi-start (the password
+# from a file, which upstream's image can only take inline in its config). Still measured.
+gate: report
+compare: docker.io/prometheuscommunity/ipmi-exporter:v{version}
+platforms: [linux/amd64]
+smoke:
+  port: 9290
+  path: /
+  timeout: 90

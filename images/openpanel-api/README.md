@@ -9,13 +9,16 @@
 - **Pruned dependencies.** Keeps only the production dependency tree for the API, stripping sourcemaps, type definitions, markdown, tests, musl native variants, Next.js, esbuild, TypeScript, Vite/Vitest, the Prisma CLI inside the app tree, and unused database Prisma Wasm engines.
 - **Security overrides.** `overrides.json` pins patched versions for vulnerable transitive dependencies in the upstream lockfile (such as `express`, `ws`, `undici`, `protobufjs`, `js-yaml`, `nodemailer`, `sharp`, and `@hyperdx/node-opentelemetry`). Overrides are removed as upstream updates its lockfile.
 - **Explicit Prisma paths.** Sets `PRISMA_QUERY_ENGINE_LIBRARY` and `PRISMA_SCHEMA_ENGINE_BINARY` because distroless lacks `openssl` and `ldconfig` for Prisma auto-detection. The Prisma CLI and schema engine live in `/opt/prisma` for migrations only.
-- **One-shot migrations.** Migrations do not run on container boot. Run `/app/migrate.ts` as a separate job and set `AUTOMATIC_MIGRATIONS=false` on API/worker containers.
+- **One-shot migrations.** Migrations do not run on container boot unless `MIGRATE_ON_START=true` is set with `/app/start.ts`. Otherwise run `/app/migrate.ts` as a separate job and set `AUTOMATIC_MIGRATIONS=false` on API/worker containers.
+- **Secrets via `env-exec`.** The entrypoint is `/env-exec /usr/local/bin/bun`: it loads `KEY=VALUE` lines from `/run/secrets/app.env` (or `ENV_EXEC_FILE`) into the environment, then replaces itself with Bun. A missing file is ignored.
+- **Migrate on start.** `/app/start.ts` runs the same steps as `migrate.ts` first when `MIGRATE_ON_START=true` (exit 1 on failure), then starts the server in the same process as `bun run src/main.ts` does from `/app/apps/api`; signal handling is the server's own.
 - **Minimal write access.** Only `code-migrations` is writable by the runtime user (required for ClickHouse SQL dumps during code migrations).
 
 ## Usage
 
 - Exposes port `3000`; default command is `bun run src/main.ts`. Set `ROLE=api`, `ROLE=worker`, or `ROLE=all` as in upstream.
-- Run migrations once per release before starting services:
+- Platforms without a job concept: run the api app with command `[/env-exec, /usr/local/bin/bun, /app/start.ts]` and `MIGRATE_ON_START=true`; run the worker app from the same image with `ROLE=worker` and no migrations.
+- Or run migrations once per release as a separate job before starting services:
 
   ```sh
   docker run --rm \

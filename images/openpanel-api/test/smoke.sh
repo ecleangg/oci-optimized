@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # OpenPanel v3 stack smoke test (the D20 spike): ClickHouse, Redpanda, Postgres and Valkey helpers
-# with memory caps, the one-shot migration, api and worker, one tracked event end to end (POST
+# with memory caps, the api started through start.ts with MIGRATE_ON_START=true (migrations, then the
+# server), a secret that reaches it only through an env-exec file, the worker, one tracked event end to end (POST
 # /track, through Redpanda and the worker, into ClickHouse), and the dashboard when DASHBOARD_REF
 # names its image. Prints docker stats for the whole stack. Gets IMAGE_REF.
 set -euo pipefail
@@ -11,7 +12,7 @@ eval "$(yq -o=shell '{"img": .}' images/openpanel-api/image.yml)"
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 
 cleanup() {
-  docker rm -f "$n-pg" "$n-kv" "$n-ch" "$n-rp" "$n-api" "$n-wrk" "$n-dash" "$n-up-api" > /dev/null 2>&1 || :
+  docker rm -f "$n-pg" "$n-kv" "$n-ch" "$n-rp" "$n-api" "$n-wrk" "$n-dash" "$n-up-api" "$n-sec" > /dev/null 2>&1 || :
   docker network rm "$n" > /dev/null 2>&1 || :
 }
 trap cleanup EXIT
@@ -57,9 +58,15 @@ env=(-e NODE_ENV=production -e SELF_HOSTED=true -e AUTOMATIC_MIGRATIONS=false -e
   -e DATABASE_URL="postgresql://postgres:postgres@$n-pg:5432/postgres?schema=public"
   -e DATABASE_URL_DIRECT="postgresql://postgres:postgres@$n-pg:5432/postgres?schema=public"
   -e DASHBOARD_URL=http://localhost:3000 -e API_URL=http://localhost:3333 -e API_URL_SSR="http://$n-api:3000"
-  -e COOKIE_SECRET=smoke-cookie-secret-not-a-secret -e ENCRYPTION_KEY="$(printf '%064d' 1)"
+  -e ENCRYPTION_KEY="$(printf '%064d' 1)"
   -e EMAIL_SENDER=smoke@example.com -e RESEND_API_KEY=re_smoke -e KAFKA_BROKERS="$n-rp:9092"
   -e KAFKA_EVENTS_TOPIC_PARTITIONS=4)
+
+# COOKIE_SECRET reaches the api only through an env-exec file (copied in: no bind mounts).
+secret_file="$(mktemp)"
+printf '# smoke\nexport COOKIE_SECRET="smoke-cookie-secret-not-a-secret"\n' > "$secret_file"
+chmod 644 "$secret_file"
+secret_env=(-e ENV_EXEC_FILE=/tmp/app.env -e ENV_EXEC_REQUIRED=1)
 
 now() { local t="${EPOCHREALTIME/[.,]/}"; echo "$t"; }
 wait_for() {   # wait_for <what> <timeout s> <command...>
@@ -75,23 +82,34 @@ sleep 2
 wait_for clickhouse 90 docker exec "$n-ch" clickhouse-client -q "SELECT 1"
 wait_for redpanda 90 docker exec "$n-rp" rpk cluster health --exit-when-healthy
 
-echo "migrating"
+# The api migrates on start (Prisma, then the ClickHouse code migrations), then serves.
+t0="$(now)"
+docker create --name "$n-api" --network "$n" --memory 1g -p 127.0.0.1::3000 "${env[@]}" "${secret_env[@]}" \
+  -e MIGRATE_ON_START=true "$ref" /app/start.ts > /dev/null
+docker cp "$secret_file" "$n-api:/tmp/app.env"
+docker start "$n-api" > /dev/null
+port() { local p; p="$(docker port "$1" 3000/tcp)"; p="${p%%$'\n'*}"; echo "${p##*:}"; }
+api="$(port "$n-api")"
+wait_for "api /healthcheck (after migrating on start)" 180 curl -fsS --max-time 2 "http://127.0.0.1:$api/healthcheck"
+ready=$(( $(now) - t0 ))
+echo "api migrated on start and is ready"
+
+docker run -d --name "$n-wrk" --network "$n" --memory 1g "${env[@]}" -e ROLE=worker -e COOKIE_SECRET=smoke-cookie-secret-not-a-secret "$ref" > /dev/null
+
+# migrate.ts still works standalone (nothing pending now) and the secret file is what env-exec loads.
 docker run --rm --network "$n" "${env[@]}" "$ref" /app/migrate.ts > "${TMPDIR:-/tmp}/$n-migrate.log" 2>&1 \
-  || { tail -40 "${TMPDIR:-/tmp}/$n-migrate.log" >&2; echo "migration failed" >&2; exit 1; }
+  || { tail -40 "${TMPDIR:-/tmp}/$n-migrate.log" >&2; echo "standalone migrate.ts failed" >&2; exit 1; }
+docker create --name "$n-sec" "${secret_env[@]}" "$ref" -e 'console.log(process.env.COOKIE_SECRET + " " + (process.env.ENV_EXEC_FILE ?? "unset"))' > /dev/null
+docker cp "$secret_file" "$n-sec:/tmp/app.env"
+[[ "$(docker start -a "$n-sec")" == "smoke-cookie-secret-not-a-secret unset" ]] || { echo "env-exec did not load the secret file" >&2; exit 1; }
+echo "env-exec loaded the secret file"
+rm "$secret_file"
 
 # A project and a write client that needs no secret (what the SDKs use from a browser).
 cid="$(docker exec "$n-pg" psql -U postgres -qtA -c "
   INSERT INTO organizations (id, name, \"updatedAt\") VALUES ('smoke-org', 'smoke', now()) ON CONFLICT DO NOTHING;
   INSERT INTO projects (id, name, \"organizationId\", \"updatedAt\") VALUES ('smoke-project', 'smoke', 'smoke-org', now()) ON CONFLICT DO NOTHING;
   INSERT INTO clients (name, \"projectId\", \"organizationId\", \"ignoreCorsAndSecret\") VALUES ('smoke', 'smoke-project', 'smoke-org', true) RETURNING id;" | head -1)"
-
-t0="$(now)"
-docker run -d --name "$n-api" --network "$n" --memory 1g -p 127.0.0.1::3000 "${env[@]}" "$ref" > /dev/null
-docker run -d --name "$n-wrk" --network "$n" --memory 1g "${env[@]}" -e ROLE=worker "$ref" > /dev/null
-port() { local p; p="$(docker port "$1" 3000/tcp)"; p="${p%%$'\n'*}"; echo "${p##*:}"; }
-api="$(port "$n-api")"
-wait_for "api /healthcheck" 120 curl -fsS --max-time 2 "http://127.0.0.1:$api/healthcheck"
-ready=$(( $(now) - t0 ))
 
 echo "tracking"
 # The first request can answer 500 while the producer creates the events topic: retry for 30 s.
@@ -107,7 +125,7 @@ wait_for "the event in ClickHouse" 90 bash -c "[[ \$(docker exec $n-ch clickhous
 echo "event reached ClickHouse"
 
 if [[ -n $dash ]]; then
-  docker run -d --name "$n-dash" --network "$n" --memory 512m -p 127.0.0.1::3000 "${env[@]}" "$dash" > /dev/null
+  docker run -d --name "$n-dash" --network "$n" --memory 512m -p 127.0.0.1::3000 "${env[@]}" -e COOKIE_SECRET=smoke-cookie-secret-not-a-secret "$dash" > /dev/null
   dp="$(port "$n-dash")"
   wait_for "dashboard /login" 60 curl -fsS --max-time 5 "http://127.0.0.1:$dp/login"
   echo "dashboard serves /login"
