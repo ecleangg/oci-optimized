@@ -397,4 +397,4 @@ func (b *memBackend) count() int {
 
 func quietLog() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
-func init() { listRetryWait = 0 }
+func init() { listRetryWait, readRetryWait = 0, 0 }

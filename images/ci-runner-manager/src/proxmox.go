@@ -100,7 +100,31 @@ func NewProxmox(c ProxmoxConfig, token string) (*Proxmox, error) {
 	}, nil
 }
 
+// readRetryWait is the pause before a read Proxmox could not answer is tried once more.
+var readRetryWait = time.Second
+
+// isBusySocket is a read that raced a guest starting or stopping: Proxmox asks each guest's command socket for its
+// state, and answers 500 when one goes away meanwhile.
+func isBusySocket(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && ae.Status == http.StatusInternalServerError && strings.Contains(ae.Msg, "command socket")
+}
+
+// do calls the API. A read that hit a busy command socket is repeated once; a change never is, it may have been made.
 func (p *Proxmox) do(ctx context.Context, method, path string, form url.Values, out any) error {
+	err := p.once(ctx, method, path, form, out)
+	if method != http.MethodGet || !isBusySocket(err) {
+		return err
+	}
+	select {
+	case <-ctx.Done():
+		return err
+	case <-time.After(readRetryWait):
+	}
+	return p.once(ctx, method, path, form, out)
+}
+
+func (p *Proxmox) once(ctx context.Context, method, path string, form url.Values, out any) error {
 	var body io.Reader
 	if form != nil {
 		body = strings.NewReader(form.Encode())
