@@ -25,6 +25,11 @@ COPY --from=src /src/ ./
 # hoisted: plain node_modules paths, which the tracer below lists and tar copies as they are.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --config.node-linker=hoisted --config.store-dir=/pnpm/store
+# domutils 4.1.0 (patches/0004-security-overrides.patch) no longer re-exports domhandler's node tests, which cheerio-select and css-select 5
+# call ("adapter.isTag is not a function" without them). Its file ends without a newline.
+RUN printf '\nexport { hasChildren, isCDATA, isComment, isDocument, isTag, isText } from "domhandler";\n' \
+      >> node_modules/domutils/dist/index.js \
+    && node -e "require('cheerio').load('<p>a</p>')('p').text() === 'a' || process.exit(1)"
 RUN cd apps/orchestrator && NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
 # Workflows are bundled once here (patch 0003) instead of with webpack at every start.
 RUN node -e "require('@temporalio/worker').bundleWorkflowCode({workflowsPath: require.resolve('/src/apps/orchestrator/dist/apps/orchestrator/src/workflows')}).then((b) => require('fs').writeFileSync('/src/workflow-bundle.js', b.code))"
