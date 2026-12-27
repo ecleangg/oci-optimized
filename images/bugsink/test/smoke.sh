@@ -20,6 +20,8 @@ name="smoke-bugsink-pe-$$"
 trap 'docker rm -f "$name" &> /dev/null || :' EXIT
 
 docker run -d --name "$name" -e SECRET_KEY=smoke-test-only-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJ \
-  -e BASE_URL=http://localhost:8000 -e PHONEHOME=false "$ref" > /dev/null
+  -e BASE_URL=http://localhost:8000 -e PHONEHOME=false -e MAX_EVENT_AGE_DAYS=30 "$ref" > /dev/null
 docker cp "$dir/app.pdb.gz" "$name:/tmp/app.pdb.gz"
 docker exec -i "$name" /usr/bin/python3 - < "$dir/pe_symbolication.py" || { docker logs "$name" >&2; exit 1; }
+# MAX_EVENT_AGE_DAYS: the daily vacuum deletes an old event with its issue and keeps a fresh one.
+docker exec -i "$name" /usr/bin/python3 - < "$dir/retention.py" || { docker logs "$name" >&2; exit 1; }
