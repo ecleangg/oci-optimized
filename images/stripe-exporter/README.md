@@ -1,11 +1,11 @@
 # stripe-exporter
 
-Our own small Rust service (source in this directory; there is no upstream). It samples Stripe every few minutes and keeps the result as Prometheus text. Live Grafana panels read Stripe directly; this is the history, so it ends up in `victoriametrics-business` (5 years).
+Our own small Rust service (source in this directory; there is no upstream). It samples Stripe every few minutes and keeps the result as Prometheus text. Live Grafana panels read Stripe directly; this is the history, for a long-retention store.
 
 ## How it runs
 
 - Reads Stripe only in its own loop (`INTERVAL_SECS`, default 600, minimum 60). `/metrics` serves the cache, so scrapes never reach Stripe. The cache is empty until the first complete sample; a failed pass keeps the last text and logs an error.
-- Pushes the text after every good sample to `PUSH_URL` when set (`POST`, Prometheus text: victoriametrics-business `/api/v1/import/prometheus`). vmagent writes only to the short-retention store, so the history goes there directly.
+- Pushes the text after every good sample to `PUSH_URL` when set (`POST`, Prometheus text, such as VictoriaMetrics' `/api/v1/import/prometheus`).
 - Limits: one request at a time, 50 ms apart (about 20 reads/s against Stripe's 100/s live limit), 30 s timeout, up to 5 attempts on 429, 5xx and transport errors with exponential backoff (`Retry-After` honoured, capped at 60 s). Lists page with `limit=100` and `starting_after`.
 - SIGTERM and SIGINT stop the loop and drain the HTTP server. Logs are JSON on stdout (`RUST_LOG`, default `info`). Nothing personal is logged or labelled: a Stripe error is logged as status, type and code only.
 - Static musl binary on `scratch`, uid 65532, frame pointers kept for the eBPF profiler, current-thread runtime.
@@ -36,7 +36,7 @@ All gauges. Amounts are in major units of the `currency` label (no FX). "Today" 
 
 A currency or price seen once stays in the output as 0, so a drop shows.
 
-**MRR definition.** Only `status = active` (trialing, past_due, paused, unpaid, incomplete are out). Per item: `unit_amount` x `quantity`; the subscription's discounts come off the invoice (`percent_off`, or `amount_off` when its currency is the subscription's; ended discounts skipped; a coupon given as an id is read once from `/v1/coupons/{id}`); the invoice is then normalised to a month (`year` / 12, `month` / `interval_count`, `week` x 52/12, `day` x 365/12). Items without a flat `unit_amount` (tiered, metered) are left out and logged as a count. Tax is not included. This matches billing in api-rs, which counts the net price charged and leaves trials out of the gauge, but reads Stripe's current state rather than the last paid invoice.
+**MRR definition.** Only `status = active` (trialing, past_due, paused, unpaid, incomplete are out). Per item: `unit_amount` x `quantity`; the subscription's discounts come off the invoice (`percent_off`, or `amount_off` when its currency is the subscription's; ended discounts skipped; a coupon given as an id is read once from `/v1/coupons/{id}`); the invoice is then normalised to a month (`year` / 12, `month` / `interval_count`, `week` x 52/12, `day` x 365/12). Items without a flat `unit_amount` (tiered, metered) are left out and logged as a count. Tax is not included. Trials are left out, as in our billing, but this reads Stripe's current state rather than the net price on the last paid invoice.
 
 ## Stripe key
 

@@ -7,11 +7,11 @@
     "runner_group": "ci"
   },
   "proxmox": {
-    "url": "https://10.63.0.1:8006",
-    "node": "pxve1",
+    "url": "https://192.0.2.1:8006",
+    "node": "pve1",
     "token_file": "/run/secrets/pve-token",
     "ca_file": "/etc/ci-runner-manager/pve-ca.pem",
-    "server_name": "pxve1",
+    "server_name": "pve1",
     "task_timeout": "5m"
   },
   "lxc": {

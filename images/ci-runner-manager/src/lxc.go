@@ -179,8 +179,7 @@ func (b *lxcBackend) release(id int) {
 	b.mu.Unlock()
 }
 
-// addrs derives the clone's addresses from its vmid: index n = vmid - start, host number n+1 in both ranges
-// (10.103.100.0/22 and fdec:1e:ca:103:100::/80 for vmids 60000-60999, plan §3.3).
+// addrs derives the clone's addresses from its vmid: index n = vmid - start, host number n+1 in both ranges.
 func (b *lxcBackend) addrs(vmid int) (v4, v6 netip.Addr, err error) {
 	return vmidAddrs(b.cfg.IPv4Base, b.cfg.IPv6Base, vmid-b.cfg.VMIDStart)
 }
