@@ -8,6 +8,7 @@
 - **SQLite only.** Omits `mysqlclient` and `psycopg` (no MySQL or PostgreSQL support) to avoid shipping database client libraries.
 - **Pruned package tree.** Removes the proprietary `ee/` directory, hosted settings (`settings/personal`), tests, non-English Django locales, `django.contrib.gis`, Tailwind app templates, `pip`, `bin` scripts, and static source files.
 - **No shell.** `start.py` replaces upstream's `monofy` entrypoint: it runs system checks, applies migrations, runs `prestart`, starts Gunicorn and Snappea, forwards `SIGTERM`/`SIGINT` to both, and exits if either process dies.
+- **Events have a maximum age if you set one.** With `MAX_EVENT_AGE_DAYS`, `start.py` runs upstream's `vacuum` every day at 03:40 UTC: events older than that, and issues without events that were last seen before it, are deleted. Upstream has the setting but nothing that runs the command. Debug files are left alone.
 - **All runtime writes stay under `/data`.** Places the Snappea queue database, ingest store (`INGEST_STORE_BASE_DIR`), and wake-up directory under `/data` (upstream writes the last two to `/tmp`). This supports a read-only root filesystem and keeps queued events alongside their payloads across restarts. Override any path via `SNAPPEA_DATABASE_PATH`, `INGEST_STORE_BASE_DIR`, or `SNAPPEA_WAKEUP_CALLS_DIR`.
 - **Lower memory defaults.** Caps Gunicorn at 2 workers by default; override with `WEB_CONCURRENCY`.
 - **Build-time assets.** Compiles Python bytecode and collects static files during the image build.
