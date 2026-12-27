@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Uploads a PDB and sends a Windows panic event to the running image, and checks its frames come back with function,
-# file and line (patches/0001). Gets IMAGE_REF.
+# Uploads a PDB, sends a Windows panic event (patches/0001) and a native crash's minidump (upstream's own path) to the
+# running image, and checks their frames come back with function, file and line. Gets IMAGE_REF.
 #
 # app.pdb.gz is this program's PDB, built in debian:trixie-slim with clang and lld:
 #   int sink;                                                    // line 1
