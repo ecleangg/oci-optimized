@@ -30,7 +30,7 @@ pub struct Config {
     pub api_base: String,
     pub listen: SocketAddr,
     pub interval: Duration,
-    /// POST target for the text after each good sample (victoriametrics-business `/api/v1/import/prometheus`).
+    /// POST target for the text after each good sample (for example VictoriaMetrics' `/api/v1/import/prometheus`).
     pub push_url: Option<String>,
     /// Gap before every Stripe request; 50 ms is about 20 reads/s against the 100/s live limit.
     pub pace: Duration,
