@@ -11,7 +11,7 @@
 FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16de60fb787bf5a6e1f4ab8d4341e165b5 AS env-exec
 
 # Nested, so each package carries its own dependencies and nothing else in upstream's tree changes.
-FROM --platform=$BUILDPLATFORM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS deps
+FROM --platform=$BUILDPLATFORM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS deps
 WORKDIR /deps
 COPY deps/package.json deps/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --install-strategy=nested --ignore-scripts --no-audit --no-fund
