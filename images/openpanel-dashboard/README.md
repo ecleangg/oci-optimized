@@ -1,6 +1,6 @@
 # openpanel-dashboard
 
-[OpenPanel](https://github.com/Openpanel-dev/openpanel) v3.33.0 dashboard (TanStack Start on Nitro `node-server`), built from tag `v3.33.0` (AGPL-3.0-only). Upstream image: `lindesvard/openpanel-dashboard`.
+[OpenPanel](https://github.com/Openpanel-dev/openpanel) v3.40.5 dashboard (TanStack Start on Nitro `node-server`), built from tag `v3.40.5` (AGPL-3.0-only). Upstream image: `lindesvard/openpanel-dashboard`.
 
 ## Differences from upstream
 
