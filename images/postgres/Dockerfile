@@ -58,7 +58,8 @@ apt-get install -qq -y --no-install-recommends --download-only -o Dir::Cache::ar
   "postgresql-$pg-hypopg"
 mkdir /debs
 shopt -s extglob nullglob
-cp /dl-up/*.deb /debs/
+# None when the base image is already current.
+for f in /dl-up/*.deb; do cp "$f" /debs/; done
 cd /dl
 for f in *.deb; do
   # Already fetched as an update.
