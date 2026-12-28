@@ -1,6 +1,6 @@
 # vaultwarden
 
-[Vaultwarden](https://github.com/dani-garcia/vaultwarden) 1.37.5 (AGPL-3.0-only), built from source with web vault `v2026.10.1` and published as `ghcr.io/ecleangg/vaultwarden`. No source patches; differences are strictly in the build and runtime.
+[Vaultwarden](https://github.com/dani-garcia/vaultwarden) 1.38.0 (AGPL-3.0-only), built from source with web vault `v2026.11.5` and published as `ghcr.io/ecleangg/vaultwarden`. No source patches; differences are strictly in the build and runtime.
 
 ## Differences from upstream
 

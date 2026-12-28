@@ -2,8 +2,8 @@ description: "Vaultwarden (Bitwarden-compatible server), static musl binary, SQL
 source: https://github.com/dani-garcia/vaultwarden
 licence: AGPL-3.0-only
 # renovate: datasource=github-releases depName=dani-garcia/vaultwarden
-version: 1.37.5
-revision: 3
+version: 1.38.0
+revision: 1
 compare: vaultwarden/server:{version}-alpine
 compare-port: 80
 platforms: [linux/amd64]
