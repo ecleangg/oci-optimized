@@ -6,8 +6,8 @@
 # server needs a patch for the `bun` preset. The runtime is Node on scratch, so no shell or curl;
 # health is checked from outside (GET /api/healthcheck). Set NODE_OPTIONS=--max-old-space-size=<MiB>
 # under the container limit.
-ARG BUN=oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
-ARG NODE=node:26.15.0-alpine3.25@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
+ARG BUN=oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645
+ARG NODE=node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 ARG VERSION
 
 FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16de60fb787bf5a6e1f4ab8d4341e165b5 AS env-exec

@@ -23,7 +23,7 @@ jobs:
   security:
     permissions:
       contents: read
-    uses: ecleangg/.github/.github/workflows/security.yml@6a813f18027d8c6d639c139c6fc91abc04737fcf # v1.1.8
+    uses: ecleangg/.github/.github/workflows/security.yml@66706d99de6eafa3cfba1dec1a81787b4cedd145 # v1.2.0
     with:
       runs-on: ubuntu-slim
       workflows: true
