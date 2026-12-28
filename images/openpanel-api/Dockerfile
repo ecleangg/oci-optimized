@@ -11,8 +11,8 @@
 # no Alpine; the final stage is distroless with no shell, curl or package manager.
 # Stages are not --platform=$BUILDPLATFORM: Prisma's engine and the native addons are generated for
 # the platform they are built on.
-ARG BUN=oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
-ARG BUN_DISTROLESS=oven/bun:1.4.5-distroless@sha256:3a210956422ad81cf7532e1fc1f2eb9275d6ef4c2337a9d25d530f798e80726a
+ARG BUN=oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
+ARG BUN_DISTROLESS=oven/bun:1.5.0-distroless@sha256:68cb4fac8a13b70a8f4921ef471fef7978959debf5b7381210665a873b354df2
 ARG BASE=gcr.io/distroless/cc-debian13@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a
 # renovate: datasource=npm depName=prisma
 ARG PRISMA_VERSION=6.14.0
