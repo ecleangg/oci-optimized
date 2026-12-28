@@ -2,7 +2,7 @@
 # Vaultwarden as one static musl binary (SQLite bundled, mimalloc) plus the web vault, on scratch.
 # Built natively: the C dependencies (SQLite, mimalloc, ring, OpenSSL) have no cross sysroot here,
 # so the image is amd64-only (see image.yml).
-FROM vaultwarden/web-vault:v2026.10.1@sha256:7baaa7d5349742548b6c44e557c1512157b22010cdf314ccc399ffdcacb5eb52 AS vault
+FROM vaultwarden/web-vault:v2026.11.5@sha256:a13b0237bd87c1bc141f4e6e13d9edd9cd228dc055fb3ffc6fd2bfaad15ebbd7 AS vault
 
 FROM rust:1.100.1-alpine3.24@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS build
 ARG VERSION
