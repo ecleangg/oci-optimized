@@ -2,9 +2,9 @@ description: HAProxy (load balancer and reverse proxy) from source on distroless
 source: https://github.com/haproxy/haproxy
 licence: GPL-2.0-or-later
 # renovate: datasource=docker depName=haproxy versioning=semver
-version: 3.5.0
+version: 3.5.2
 revision: 1
-compare: haproxy:{version}
+compare: haproxy:3.5.1 # The newest official image; it follows the release by some days
 platforms: [linux/amd64]
 smoke:
   port: 8080

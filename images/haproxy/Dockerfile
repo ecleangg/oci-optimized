@@ -3,14 +3,14 @@
 # (TARGET=linux-glibc, OpenSSL, PCRE2 with JIT, Prometheus exporter, getaddrinfo, pthread emulation).
 # Left out: Lua (not used); QUIC/HTTP3 (no client-facing TLS listener; Cloudflare terminates HTTP/3);
 # Debian, shell, apt, socat, the entrypoint script, errorfiles. Symbol table kept, frame pointers on.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS build
 ARG VERSION
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,target=/var/lib/apt,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean \
  && apt-get update \
  && apt-get install -y --no-install-recommends gcc libc6-dev libpcre2-dev libssl-dev make
-# The 3.5 in the URL is the release series; the checksum is the one published for 3.5.0.
-ADD --checksum=sha256:0b020ef39f9dc4eaa1e27bbb66c857666bbf0564530153fe4adf66fd62924d6c \
+# The 3.5 in the URL is the release series; the checksum is the one published for 3.5.2.
+ADD --checksum=sha256:c20a9f99784f39ca0f198df0220db84ce6be2c80bed7d4cd17c5401c8992b9ea \
     https://www.haproxy.org/download/3.5/src/haproxy-${VERSION}.tar.gz /src.tgz
 WORKDIR /src
 SHELL ["/bin/bash", "-c"]
