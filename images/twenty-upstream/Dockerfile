@@ -16,7 +16,7 @@ WORKDIR /deps
 COPY deps/package.json deps/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --install-strategy=nested --ignore-scripts --no-audit --no-fund
 
-FROM docker.io/twentycrm/twenty:v2.74.0@sha256:b31a8ac3a15595c615ba304750915e8750f1566abd13e7361c5e6fa2066ba170 AS upstream
+FROM docker.io/twentycrm/twenty:v2.75.0@sha256:9f3ee89cc9c002ac83a2d71e08dd7b2574b26ca5fed6fe197a02e665c4180653 AS upstream
 USER root
 RUN --mount=type=bind,from=deps,source=/deps/node_modules,target=/deps \
     apk upgrade --no-cache \
