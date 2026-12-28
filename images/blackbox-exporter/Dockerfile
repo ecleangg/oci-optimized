@@ -4,12 +4,12 @@
 # Runs as 65534 (nobody) with no capabilities. ICMP probes work unprivileged, over the kernel's
 # datagram ICMP sockets, when the host's net.ipv4.ping_group_range includes the gid (raw sockets
 # would need CAP_NET_RAW). CA certificates are needed for HTTPS probes.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG VERSION TARGETARCH
 # golang.org/x/net v0.63.0 (upstream's pin) has HIGH CVEs fixed in 0.64.0 (idna and http). Bumped
 # here; drop it once upstream's go.mod is past this.
 # renovate: datasource=go depName=golang.org/x/net
-ARG XNET_VERSION=v0.64.0
+ARG XNET_VERSION=v0.65.0
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/prometheus/blackbox_exporter/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
 WORKDIR /src

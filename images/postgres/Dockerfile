@@ -9,7 +9,7 @@
 # scanners. The final stage is one copy of the finished root filesystem.
 
 # The repository's signing key, fetched on its own so gnupg stays out of the package build.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS key
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS key
 RUN --mount=type=cache,target=/var/cache/apt,id=oci-postgres-apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,id=oci-postgres-lists,sharing=locked <<'EOT'
 #!/usr/bin/env bash
@@ -25,12 +25,12 @@ gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys B97B0AFCAA1A47F0
 gpg --batch --export B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8 > /pgdg.gpg
 EOT
 
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS debs
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS debs
 # VERSION is the PostgreSQL release from image.yml (19.0): its major picks the packages.
 ARG VERSION
 # Pin pgBackRest to match backup repositories across nodes.
 # renovate: datasource=github-releases depName=pgbackrest/pgbackrest extractVersion=^release/(?<version>.+)$
-ARG PGBACKREST_VERSION=2.60.1
+ARG PGBACKREST_VERSION=2.60.2
 # renovate: datasource=github-releases depName=pgvector/pgvector extractVersion=^v(?<version>.+)$
 ARG PGVECTOR_VERSION=0.8.7
 COPY --from=key /pgdg.gpg /etc/apt/keyrings/pgdg.gpg
@@ -58,7 +58,8 @@ apt-get install -qq -y --no-install-recommends --download-only -o Dir::Cache::ar
   "postgresql-$pg-hypopg"
 mkdir /debs
 shopt -s extglob nullglob
-cp /dl-up/*.deb /debs/
+# None when the base image is already current.
+for f in /dl-up/*.deb; do cp "$f" /debs/; done
 cd /dl
 for f in *.deb; do
   # Already fetched as an update.
@@ -75,7 +76,7 @@ localedef --no-archive -i en_US -c -f UTF-8 en_US.UTF-8
 EOT
 
 # The root filesystem: the slim base, the packages, and nothing that is not needed to run.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS rootfs
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS rootfs
 ARG VERSION
 COPY --from=debs /etc/ssl/certs /etc/ssl/certs
 COPY --from=debs /usr/share/ca-certificates /usr/share/ca-certificates

@@ -1,6 +1,6 @@
 # imgproxy
 
-[imgproxy](https://github.com/imgproxy/imgproxy) v4.0.27 (MIT), repacked from `ghcr.io/imgproxy/imgproxy` onto `gcr.io/distroless/cc-debian13` and published as `ghcr.io/ecleangg/imgproxy`. The Go binary and `libvips` are unmodified from upstream, so all supported image formats (including AVIF, JXL, SVG, and HEIC) remain identical.
+[imgproxy](https://github.com/imgproxy/imgproxy) v4.0.28 (MIT), repacked from `ghcr.io/imgproxy/imgproxy` onto `gcr.io/distroless/cc-debian13` and published as `ghcr.io/ecleangg/imgproxy`. The Go binary and `libvips` are unmodified from upstream, so all supported image formats (including AVIF, JXL, SVG, and HEIC) remain identical.
 
 ## Differences from upstream
 
