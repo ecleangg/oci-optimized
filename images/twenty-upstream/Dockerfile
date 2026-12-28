@@ -6,7 +6,7 @@
 # Fixes for findings the CI gate refuses: the Alpine packages with a fix are upgraded, the nested tar 7.5.24 of
 # e2b (the code-interpreter SDK, unused here) is replaced by the tar 8.0.5 already installed at the top level, and
 # parse5, es-toolkit and domutils are replaced by the fixed releases pinned in deps/ (upstream ships no fixed copy;
-# domutils also in sanitize-html's own node_modules). domutils 3 has no fix, so its copy moves to 4.1.0, used here
+# domutils also in sanitize-html's own node_modules). domutils 3 has no fix, so its copy moves to 4.1.x, used here
 # only by htmlparser2 8 under html-to-text. Drop each once upstream's image has it.
 FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16de60fb787bf5a6e1f4ab8d4341e165b5 AS env-exec
 
