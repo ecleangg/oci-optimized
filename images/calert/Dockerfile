@@ -6,12 +6,12 @@
 # Left out: upstream's tzdata copy.
 FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16de60fb787bf5a6e1f4ab8d4341e165b5 AS env-exec
 
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG VERSION TARGETARCH
 # golang.org/x/net v0.63.0 (upstream's pin) has a HIGH CVE fixed in 0.64.0. Drop this once upstream's
 # go.mod is past it.
 # renovate: datasource=go depName=golang.org/x/net
-ARG XNET_VERSION=v0.64.0
+ARG XNET_VERSION=v0.65.0
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/mr-karan/calert/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
 WORKDIR /src
