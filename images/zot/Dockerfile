@@ -5,14 +5,14 @@
 # the binary is static instead. Repacking the upstream image carried its Debian libc and an older Go toolchain and x/net, none of
 # which upstream has rebuilt yet. Same paths, entrypoint and command as the upstream image, and the layers
 # have no "/" entry, which Proxmox VE's OCI import refuses ("illegal path \"/\" in layer").
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG VERSION TARGETARCH
 # The commit v${VERSION} points at: the checkout fails if the tag moves. Bump it with the version in image.yml.
 ARG ZOT_COMMIT=03c9d02098a5a632d6a022bc4efb631bdf271bd4
 # golang.org/x/net v0.63.0 (upstream's pin) has HIGH CVEs fixed in 0.64.0. Bumped here; drop it once upstream's
 # go.mod is past this.
 # renovate: datasource=go depName=golang.org/x/net
-ARG XNET_VERSION=v0.64.0
+ARG XNET_VERSION=v0.65.0
 # The web UI is a prebuilt release of project-zot/zui, embedded from pkg/extensions/build. This is the
 # ZUI_VERSION upstream's Makefile pins for this release.
 ARG ZUI_VERSION=commit-4496ae6
