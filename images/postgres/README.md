@@ -1,6 +1,6 @@
 # postgres
 
-PostgreSQL 19.0 on Debian `trixie-slim` with pgBackRest 2.60.1, `hypopg`, and `pgvector` 0.8.7. Upstream: [postgres/postgres](https://github.com/postgres/postgres) (compared against `postgres:19.0-trixie`).
+PostgreSQL 19.0 on Debian `trixie-slim` with pgBackRest 2.60.1, `hypopg`, and `pgvector` 1.0.0. Upstream: [postgres/postgres](https://github.com/postgres/postgres) (compared against `postgres:19.0-trixie`).
 
 ## Differences from upstream
 

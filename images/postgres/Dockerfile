@@ -32,7 +32,7 @@ ARG VERSION
 # renovate: datasource=github-releases depName=pgbackrest/pgbackrest extractVersion=^release/(?<version>.+)$
 ARG PGBACKREST_VERSION=2.60.1
 # renovate: datasource=github-releases depName=pgvector/pgvector extractVersion=^v(?<version>.+)$
-ARG PGVECTOR_VERSION=0.8.7
+ARG PGVECTOR_VERSION=1.0.0
 COPY --from=key /pgdg.gpg /etc/apt/keyrings/pgdg.gpg
 RUN --mount=type=cache,target=/var/cache/apt,id=oci-postgres-apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,id=oci-postgres-lists,sharing=locked <<'EOT'
