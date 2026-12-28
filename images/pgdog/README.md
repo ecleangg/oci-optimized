@@ -1,6 +1,6 @@
 # pgdog
 
-[PgDog](https://github.com/pgdogdev/pgdog) 0.1.67 (AGPL-3.0), built from the release tarball with no source patches. Replaces `ghcr.io/pgdogdev/pgdog`.
+[PgDog](https://github.com/pgdogdev/pgdog) 0.1.69 (AGPL-3.0), built from the release tarball with no source patches. Replaces `ghcr.io/pgdogdev/pgdog`.
 
 ## Differences from upstream
 

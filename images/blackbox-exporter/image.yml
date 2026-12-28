@@ -3,7 +3,7 @@ source: https://github.com/prometheus/blackbox_exporter
 licence: Apache-2.0
 # renovate: datasource=github-releases depName=prometheus/blackbox_exporter extractVersion=^v(?<version>.+)$
 version: 0.30.0
-revision: 1
+revision: 2
 compare: prom/blackbox-exporter:v{version}
 platforms: [linux/amd64]
 smoke:
