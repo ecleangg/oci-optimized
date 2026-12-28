@@ -25,6 +25,10 @@ COPY --from=src /patches patches/
 COPY --from=src /apps apps/
 COPY --from=src /packages packages/
 COPY --from=src /tooling tooling/
+# Ours (each file says why).
+COPY patches /tmp/patches
+RUN apk add --no-cache patch \
+ && for p in /tmp/patches/*.patch; do patch -p1 --forward --fuzz=0 --no-backup-if-mismatch -i "$p" || exit 1; done
 # Overrides for the fixed releases of what upstream's lockfile pins vulnerable (Trivy HIGH/CRITICAL);
 # merged into the root package.json, so the lockfile re-resolves. Drop each once upstream's lock does.
 COPY overrides.json /tmp/overrides.json
