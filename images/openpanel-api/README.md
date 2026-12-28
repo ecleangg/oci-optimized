@@ -30,7 +30,7 @@
   ```
 
 - **Health check:** Probe `GET /healthcheck` (API) or `GET /healthz/ready` (worker) externally; `curl` is not installed.
-- OpenPanel v3 requires a Kafka-compatible broker (e.g., Redpanda) alongside PostgreSQL, Valkey/Redis, and ClickHouse. This image does not migrate v2 data.
+- OpenPanel v3 requires a Kafka-compatible broker (e.g., Redpanda) alongside PostgreSQL, Valkey/Redis, and ClickHouse.
 
 ## Security exceptions
 
