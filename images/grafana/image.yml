@@ -2,8 +2,8 @@ description: Grafana (dashboards and observability UI) on distroless-slim with t
 source: https://github.com/grafana/grafana
 licence: AGPL-3.0-only
 # renovate: datasource=docker depName=grafana/grafana versioning=semver
-version: 13.4.0
-revision: 3
+version: 13.4.1
+revision: 1
 # Larger than upstream by design: the plugins are baked in for an offline runtime (no egress, preinstall off).
 # The size gate would never pass, so it only reports.
 gate: report
