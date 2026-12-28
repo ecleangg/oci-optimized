@@ -2,8 +2,8 @@ description: Paperless-ngx on Debian slim without s6-overlay; SQLite only, OCR l
 source: https://github.com/paperless-ngx/paperless-ngx
 licence: GPL-3.0-only
 # renovate: datasource=github-releases depName=paperless-ngx/paperless-ngx
-version: 3.5.1
-revision: 3
+version: 3.6.3
+revision: 1
 compare: ghcr.io/paperless-ngx/paperless-ngx:{version}
 smoke:
   port: 8000

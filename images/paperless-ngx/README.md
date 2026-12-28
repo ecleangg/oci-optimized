@@ -1,6 +1,6 @@
 # paperless-ngx
 
-[Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) 3.5.1 (GPL-3.0) on `python:3.14-slim-trixie`. Replaces `ghcr.io/paperless-ngx/paperless-ngx` with no application source patches.
+[Paperless-ngx](https://github.com/paperless-ngx/paperless-ngx) 3.6.3 (GPL-3.0) on `python:3.14-slim-trixie`. Replaces `ghcr.io/paperless-ngx/paperless-ngx` with no application source patches.
 
 ## Differences from upstream
 
