@@ -3,7 +3,7 @@ source: https://github.com/prometheus/alertmanager
 licence: Apache-2.0
 # renovate: datasource=github-releases depName=prometheus/alertmanager extractVersion=^v(?<version>.+)$
 version: 0.35.1
-revision: 1
+revision: 2
 compare: prom/alertmanager:v{version}
 platforms: [linux/amd64]
 smoke:

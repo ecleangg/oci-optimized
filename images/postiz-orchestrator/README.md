@@ -1,6 +1,6 @@
 # postiz-orchestrator
 
-Postiz orchestrator (Temporal worker and cron), built from [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app) tag `v2.26.2` (AGPL-3.0-only) and published as `ghcr.io/ecleangg/postiz-orchestrator` (`linux/amd64` only).
+Postiz orchestrator (Temporal worker and cron), built from [gitroomhq/postiz-app](https://github.com/gitroomhq/postiz-app) tag `v2.31.0` (AGPL-3.0-only) and published as `ghcr.io/ecleangg/postiz-orchestrator` (`linux/amd64` only).
 
 Upstream bundles Nginx, the backend, the frontend, and the orchestrator into one `pm2` container. This repository splits them into three images: `postiz-backend`, `postiz-orchestrator`, and `postiz-frontend`.
 

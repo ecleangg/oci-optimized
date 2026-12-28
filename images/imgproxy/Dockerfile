@@ -5,7 +5,7 @@
 # IMGPROXY_KEY, IMGPROXY_SALT and the S3 credentials can come from /run/secrets/app.env.
 FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16de60fb787bf5a6e1f4ab8d4341e165b5 AS env-exec
 
-FROM ghcr.io/imgproxy/imgproxy:v4.0.27@sha256:16085e1d720e75f90df61eb4beaadb02726f32204a827419d38ccdf4d79301c4 AS upstream
+FROM ghcr.io/imgproxy/imgproxy:v4.0.28@sha256:ad2742dd009b8b19d4056b0caa2299ca1f89151edb3a6a8060e2e59555470cae AS upstream
 USER root
 SHELL ["/bin/bash", "-c"]
 # Copy exactly the libraries ldd resolves under /opt/imgproxy/lib, by soname. The system ones (libc,

@@ -3,17 +3,17 @@
 # output plus a traced, pruned node_modules. Bun is not used: see image.yml.
 # linux/amd64 only: the install, Prisma generate and the native addons (bcrypt, canvas, sharp,
 # Temporal core-bridge) all run on the target platform, so there is no BUILDPLATFORM split.
-ARG VERSION=2.26.2
+ARG VERSION=2.31.0
 
 # Upstream source at the release tag, with our patches applied (alpine+git only live in this stage).
-FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS src
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS src
 ARG VERSION
 RUN apk add --no-cache git
 ADD https://github.com/gitroomhq/postiz-app.git#v${VERSION} /src
 COPY patches/ /patches/
 RUN cd /src && git apply --whitespace=nowarn /patches/*.patch
 
-FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS build
+FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS build
 ENV CI=1 PNPM_HOME=/pnpm NEXT_TELEMETRY_DISABLED=1 PATH=/tools/node_modules/.bin:$PATH
 WORKDIR /src
 # Build tools (pnpm, and @vercel/nft for the tracer) from tools/package-lock.json: every package pinned by its

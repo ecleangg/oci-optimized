@@ -4,14 +4,10 @@
 # draw, math, 50 hyphenation packs, CJK and every Noto script, plus apt state in the layers.
 
 # The Go binary and lok, built or fetched on the build host. Static, so no libc matters here.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS go
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS go
 ARG VERSION TARGETARCH
 # renovate: datasource=github-releases depName=gotenberg/lok
-ARG LOK_VERSION=v0.0.11
-# golang.org/x/net v0.63.0 (upstream's pin) has a HIGH CVE fixed in 0.64.0. Drop this once upstream's
-# go.mod is past it.
-# renovate: datasource=go depName=golang.org/x/net
-ARG XNET_VERSION=v0.64.0
+ARG LOK_VERSION=v0.0.23
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/gotenberg/gotenberg/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
 ADD https://github.com/gotenberg/lok/releases/download/${LOK_VERSION}/lok_${LOK_VERSION#v}_linux_${TARGETARCH}.tar.gz /lok.tgz
@@ -19,7 +15,6 @@ ADD https://github.com/gotenberg/lok/releases/download/${LOK_VERSION}/checksums.
 WORKDIR /src
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
     tar xzf /src.tgz --strip-components=1 \
- && go get golang.org/x/net@${XNET_VERSION} \
  && go build -trimpath -buildvcs=false \
       -ldflags "-s -w -buildid= -X 'github.com/gotenberg/gotenberg/v9/cmd.Version=${VERSION}'" \
       -o /out/gotenberg cmd/gotenberg/main.go \
@@ -27,7 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/g
  && cd / && grep " lok_${LOK_VERSION#v}_linux_${TARGETARCH}.tar.gz\$" lok.sha | sed 's|  .*|  /lok.tgz|' | sha256sum -c - \
  && cp -r /src/build/chromium-hyphen-data /src/build/chromium-policies /src/build/fonts.conf /out/
 
-FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # tini reaps the processes Chromium and LibreOffice leave behind. curl stays because the
 # Kept so container health checks can call `curl /health` via /bin/sh.
 # Fonts: metric-compatible Carlito and Caladea plus Liberation for Office documents, DejaVu as the
