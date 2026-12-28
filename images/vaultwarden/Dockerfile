@@ -4,7 +4,7 @@
 # so the image is amd64-only (see image.yml).
 FROM vaultwarden/web-vault:v2026.11.5@sha256:a13b0237bd87c1bc141f4e6e13d9edd9cd228dc055fb3ffc6fd2bfaad15ebbd7 AS vault
 
-FROM rust:1.100.1-alpine3.24@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS build
+FROM rust:1.100.1-alpine3.25@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS build
 ARG VERSION
 ENV CARGO_HOME=/cargo OPENSSL_STATIC=1 OPENSSL_NO_VENDOR=1 \
     RUSTFLAGS="-C force-frame-pointers=yes" \

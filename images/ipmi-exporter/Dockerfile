@@ -9,7 +9,7 @@
 # Runs as 65532 (distroless nonroot). HOME=/tmp: FreeIPMI keeps its sensor cache under $HOME. No capabilities:
 # IPMI over LAN is plain UDP to the BMC. The exporter's own /metrics runs the local, in-band collectors, which
 # need /dev/ipmi0 and fail here; scrape /ipmi?target=<bmc>&module=sensors.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG VERSION TARGETARCH
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/prometheus-community/ipmi_exporter/archive/refs/tags/v${VERSION}.tar.gz /src.tgz
@@ -18,7 +18,7 @@ RUN tar xzf /src.tgz --strip-components=1
 # golang.org/x/net v0.62.0 (upstream's pin) has a HIGH CVE fixed in 0.64.0 (idna and http). Bumped here; drop it
 # once upstream's go.mod is past this.
 # renovate: datasource=go depName=golang.org/x/net
-ARG XNET_VERSION=v0.64.0
+ARG XNET_VERSION=v0.65.0
 # Symbol table kept (-w only) for the eBPF profiler; Go keeps frame pointers by default.
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
     go get golang.org/x/net@${XNET_VERSION} \
@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/g
     cd /start && go vet ./... && go test ./... \
  && go build -trimpath -buildvcs=false -ldflags "-w -buildid= -X main.version=${VERSION}" -o /out/bin/ipmi-start .
 
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS freeipmi
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS freeipmi
 # The tool, the libraries it loads that the base image lacks (glibc is there), and FreeIPMI's own config.
 RUN apt-get update -qq \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends freeipmi-tools \

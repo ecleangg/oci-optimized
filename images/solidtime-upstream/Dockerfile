@@ -8,7 +8,7 @@ FROM ghcr.io/ecleangg/env-exec:1.0.0-r3@sha256:d9e5432afb0f214b08a59950c8d60c16d
 
 # upstream's supercronic (v0.2.51) is built with Go 1.27.3, which the CI gate refuses (six HIGH net/http and
 # mime findings fixed in 1.27.5); the same release, built here with a fixed Go, replaces it.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS supercronic
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS supercronic
 ARG TARGETARCH
 ENV CGO_ENABLED=0 GOARCH=$TARGETARCH
 ADD https://github.com/aptible/supercronic/archive/refs/tags/v0.2.52.tar.gz /src.tgz

@@ -2,7 +2,7 @@
 # Tika server (standard: no tesseract/gdal; paperless does the OCR) on a jlink'd JRE, with AppCDS archives for the
 # server and its forked parser JVM generated at build time. Distroless cc: libstdc++ for libjvm, no shell.
 
-FROM eclipse-temurin:25-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f AS build
+FROM eclipse-temurin:25-jdk-noble@sha256:4b8048a40721206a8880e8cd3a6a699fb3d94be4afb5c8ff587bbd8b303149a1 AS build
 ARG VERSION SOURCE_DATE_EPOCH=0
 ENV DEBIAN_FRONTEND=noninteractive
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,target=/var/lib/apt,sharing=locked \
