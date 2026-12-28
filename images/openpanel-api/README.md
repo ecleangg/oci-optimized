@@ -1,6 +1,6 @@
 # openpanel-api
 
-[OpenPanel](https://github.com/Openpanel-dev/openpanel) v3.33.0 API and queue worker in a single image, built from tag `v3.33.0` (AGPL-3.0-only). Upstream image: `lindesvard/openpanel-api`.
+[OpenPanel](https://github.com/Openpanel-dev/openpanel) v3.40.5 API and queue worker in a single image, built from tag `v3.40.5` (AGPL-3.0-only). Upstream image: `lindesvard/openpanel-api`.
 
 ## Differences from upstream
 
